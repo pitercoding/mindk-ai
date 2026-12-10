@@ -3,7 +3,7 @@ module github.com/pitercoding/mindk-ai/backend
 go 1.26.2
 
 require (
-	github.com/clerk/clerk-sdk-go/v2 v2.9.0
+	github.com/clerk/clerk-sdk-go/v2 v2.11.1
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/joho/godotenv v1.5.1
@@ -12,7 +12,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/swaggo/http-swagger/v2 v2.0.2
 	github.com/swaggo/swag v1.16.6
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
