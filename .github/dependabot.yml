@@ -11,6 +11,13 @@ updates:
       # One PR for all minor/patch bumps instead of one PR per package.
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint does not support the next major yet, so npm ci fails.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Node types must follow the runtime version in frontend/.nvmrc.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # Backend (Go modules)
   - package-ecosystem: gomod
