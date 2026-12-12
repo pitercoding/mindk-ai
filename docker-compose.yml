@@ -1,28 +1,41 @@
-services:
+# Local stack: PostgreSQL + backend + frontend. Production runs on Render and Neon.
+#
+#   cp .env.example .env            -> then fill in your keys
+#   docker compose up -d --build    -> everything (app on http://localhost:5173)
+#   docker compose down             -> stop (data is kept); add -v to delete the data too
+#
+# Variables are read from the .env file in this directory.
+# The database credentials below are for local development only.
 
+name: mindk-ai
+
+services:
   postgres:
     image: postgres:18
-    container_name: mindk-postgres
+    container_name: mindk-ai-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: mindk
       POSTGRES_USER: mindk
       POSTGRES_PASSWORD: mindk_dev_password
     ports:
-      - "5432:5432"
+      # Loopback only. 5433 on the host avoids a clash with a PostgreSQL installed
+      # on your machine (usually 5432).
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
-      - mindk-postgres-data:/var/lib/postgresql
+      # PostgreSQL 18 images keep the data in a versioned folder under /var/lib/postgresql.
+      - mindk-ai-postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mindk -d mindk"]
+      # -h checks TCP, which stays closed while the data directory is initialized.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mindk", "-d", "mindk"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: mindk-backend
+    image: mindk-ai-backend
+    container_name: mindk-ai-backend
+    build: ./backend
     restart: unless-stopped
     depends_on:
       postgres:
@@ -31,10 +44,38 @@ services:
       APP_ENV: production
       DATABASE_URL: postgres://mindk:mindk_dev_password@postgres:5432/mindk
       FRONTEND_ORIGIN: http://localhost:5173
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
-      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY in .env}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?set CLERK_SECRET_KEY in .env}
     ports:
-      - "8080:8080"
+      # The browser calls the API at this address (see VITE_API_URL below).
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    image: mindk-ai-frontend
+    container_name: mindk-ai-frontend
+    build:
+      context: ./frontend
+      args:
+        # Both values are public and are written into the bundle at build time.
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:?set VITE_CLERK_PUBLISHABLE_KEY in .env}
+        VITE_API_URL: http://localhost:8080
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # Port 5173 is the origin the backend allows through CORS.
+      - "127.0.0.1:5173:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
-  mindk-postgres-data:
+  mindk-ai-postgres-data:

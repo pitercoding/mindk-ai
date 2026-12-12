@@ -27,6 +27,11 @@ RUN apk add --no-cache ca-certificates
 
 COPY --from=builder /app/mindk-api .
 
+# Run without root. The data folder is only used by SQLite in development mode.
+RUN adduser -D -H app && mkdir data && chown app data
+
+USER app
+
 EXPOSE 8080
 
 CMD ["./mindk-api"]

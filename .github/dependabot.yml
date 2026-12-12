@@ -35,6 +35,16 @@ updates:
     schedule:
       interval: weekly
 
+  # Frontend Docker images
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule:
+      interval: weekly
+    ignore:
+      # The build image must follow the Node version in frontend/.nvmrc.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
   # GitHub Actions used by .github/workflows
   - package-ecosystem: github-actions
     directory: /

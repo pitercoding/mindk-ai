@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+
+# Local settings must not leak into the image; values arrive as build args.
+.env
+.env.*
+
+Dockerfile
+.dockerignore

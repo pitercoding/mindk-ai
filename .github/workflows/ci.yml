@@ -95,4 +95,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build image
-        run: docker build -t mindk-api:ci backend
+        run: docker build -t mindk-ai-backend:ci backend
+
+  docker-frontend:
+    name: Frontend Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        # Public placeholder: only needed so the Vite build can bundle the app.
+        run: docker build --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_test_ci_placeholder -t mindk-ai-frontend:ci frontend
