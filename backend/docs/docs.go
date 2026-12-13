@@ -52,7 +52,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "message is required/too long, or mode is missing/invalid for a new session",
+                        "description": "message is required/too long, mode is missing/invalid or title is too long for a new session, or note_id is missing in note mode",
                         "schema": {
                             "type": "string"
                         }
@@ -64,7 +64,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "session not found",
+                        "description": "session or note not found",
                         "schema": {
                             "type": "string"
                         }
@@ -295,13 +295,19 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "title and mode are required, title too long, or mode is invalid",
+                        "description": "title and mode are required, title too long, mode is invalid, or note_id is missing in note mode",
                         "schema": {
                             "type": "string"
                         }
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "note not found",
                         "schema": {
                             "type": "string"
                         }
@@ -421,7 +427,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "invalid session id, title/mode missing, title too long, or mode is invalid",
+                        "description": "invalid session id, title/mode missing, title too long, mode is invalid, or the session has no note for note mode",
                         "schema": {
                             "type": "string"
                         }

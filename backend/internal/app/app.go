@@ -53,6 +53,7 @@ func New(
 
 	chatSessionService := services.NewChatSessionService(
 		chatSessionRepo,
+		noteRepo,
 	)
 
 	documentChunkService := services.NewDocumentChunkService(

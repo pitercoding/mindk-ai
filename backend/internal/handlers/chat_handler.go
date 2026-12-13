@@ -45,9 +45,9 @@ func NewChatHandler(service ChatService) *ChatHandler {
 //	@Produce		json
 //	@Param			request	body		models.ChatRequest	true	"Chat message"
 //	@Success		200		{object}	models.ChatResponse
-//	@Failure		400		{string}	string	"message is required/too long, or mode is missing/invalid for a new session"
+//	@Failure		400		{string}	string	"message is required/too long, mode is missing/invalid or title is too long for a new session, or note_id is missing in note mode"
 //	@Failure		401		{string}	string	"unauthorized"
-//	@Failure		404		{string}	string	"session not found"
+//	@Failure		404		{string}	string	"session or note not found"
 //	@Failure		413		{string}	string	"request body too large"
 //	@Failure		429		{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Failure		500		{string}	string	"failed to process chat request"
@@ -94,6 +94,17 @@ func (h *ChatHandler) Ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The title is only used for a new session, with the same limit as
+	// /chat/sessions.
+	if req.SessionID == 0 && len(req.Title) > maxChatSessionTitleLength {
+		http.Error(
+			w,
+			"title exceeds maximum length",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
 	answer, sessionID, sources, err := h.service.Ask(
 		userID,
 		req.SessionID,
@@ -113,6 +124,10 @@ func (h *ChatHandler) Ask(w http.ResponseWriter, r *http.Request) {
 				http.StatusNotFound,
 			)
 
+			return
+		}
+
+		if writeNoteError(w, err) {
 			return
 		}
 

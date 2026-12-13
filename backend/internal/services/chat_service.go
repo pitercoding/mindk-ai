@@ -99,20 +99,6 @@ func (s *ChatService) Ask(
 		return "", 0, nil, err
 	}
 
-	// Saved before calling the LLM so the user's input is never lost if the request to OpenAI fails afterwards.
-	err = s.chatMessageService.Save(
-		&models.ChatMessage{
-			SessionID: session.ID,
-			Role:      "user",
-			Content:   message,
-		},
-		userID,
-	)
-
-	if err != nil {
-		return "", 0, nil, err
-	}
-
 	var notes []models.Note
 
 	switch session.Mode {
@@ -128,22 +114,17 @@ func (s *ChatService) Ask(
 	case "note":
 
 		if session.NoteID == nil {
-			return "", 0, nil, errors.New(
-				"note session has no note",
-			)
+			return "", 0, nil, ErrNoteRequired
 		}
 
-		note, err := s.noteService.GetByID(
+		note, err := findNote(
+			s.noteService,
 			*session.NoteID,
 			userID,
 		)
 
 		if err != nil {
 			return "", 0, nil, err
-		}
-
-		if note == nil {
-			return "", 0, nil, errors.New("note not found")
 		}
 
 		notes = []models.Note{
@@ -155,6 +136,20 @@ func (s *ChatService) Ask(
 		return "", 0, nil, errors.New(
 			"invalid chat session mode",
 		)
+	}
+
+	// Saved before calling the LLM so the user's input is never lost if the request to OpenAI fails afterwards.
+	err = s.chatMessageService.Save(
+		&models.ChatMessage{
+			SessionID: session.ID,
+			Role:      "user",
+			Content:   message,
+		},
+		userID,
+	)
+
+	if err != nil {
+		return "", 0, nil, err
 	}
 
 	documentContext := ""

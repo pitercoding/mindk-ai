@@ -9,6 +9,7 @@ import (
 	"github.com/pitercoding/mindk-ai/backend/internal/httputil"
 	"github.com/pitercoding/mindk-ai/backend/internal/models"
 	"github.com/pitercoding/mindk-ai/backend/internal/repository"
+	"github.com/pitercoding/mindk-ai/backend/internal/services"
 )
 
 const maxChatSessionTitleLength = 200
@@ -30,6 +31,21 @@ func validateChatSession(session models.ChatSession) string {
 	}
 
 	return ""
+}
+
+// writeNoteError answers the note validation errors of a chat session and
+// reports whether err was one of them.
+func writeNoteError(w http.ResponseWriter, err error) bool {
+	switch {
+	case errors.Is(err, services.ErrNoteRequired):
+		http.Error(w, services.ErrNoteRequired.Error(), http.StatusBadRequest)
+	case errors.Is(err, services.ErrNoteNotFound):
+		http.Error(w, services.ErrNoteNotFound.Error(), http.StatusNotFound)
+	default:
+		return false
+	}
+
+	return true
 }
 
 type ChatSessionService interface {
@@ -110,8 +126,9 @@ func (h *ChatSessionHandler) HandleSession(
 //	@Produce		json
 //	@Param			session	body		models.ChatSession	true	"Session to create (title and mode are required)"
 //	@Success		201		{object}	models.ChatSession
-//	@Failure		400		{string}	string	"title and mode are required, title too long, or mode is invalid"
+//	@Failure		400		{string}	string	"title and mode are required, title too long, mode is invalid, or note_id is missing in note mode"
 //	@Failure		401		{string}	string	"unauthorized"
+//	@Failure		404		{string}	string	"note not found"
 //	@Failure		413		{string}	string	"request body too large"
 //	@Failure		500		{string}	string	"failed to create session"
 //	@Router			/chat/sessions [post]
@@ -143,6 +160,10 @@ func (h *ChatSessionHandler) CreateSession(
 	err := h.Service.Create(&session)
 
 	if err != nil {
+
+		if writeNoteError(w, err) {
+			return
+		}
 
 		httputil.LogError(r, "failed to create chat session", err)
 
@@ -299,7 +320,7 @@ func (h *ChatSessionHandler) GetSessionByID(
 //	@Param			id		path		int					true	"Chat session ID"
 //	@Param			session	body		models.ChatSession	true	"Updated title and mode"
 //	@Success		200		{object}	models.ChatSession
-//	@Failure		400		{string}	string	"invalid session id, title/mode missing, title too long, or mode is invalid"
+//	@Failure		400		{string}	string	"invalid session id, title/mode missing, title too long, mode is invalid, or the session has no note for note mode"
 //	@Failure		401		{string}	string	"unauthorized"
 //	@Failure		404		{string}	string	"session not found"
 //	@Failure		413		{string}	string	"request body too large"
@@ -346,6 +367,10 @@ func (h *ChatSessionHandler) UpdateSession(
 	err = h.Service.Update(&session)
 
 	if err != nil {
+
+		if writeNoteError(w, err) {
+			return
+		}
 
 		if errors.Is(
 			err,
