@@ -11,9 +11,9 @@ func (f *FakeLLMClient) Chat(prompt string) (string, error) {
 	return f.Response, f.Err
 }
 
-func (f *FakeLLMClient) CreateEmbedding(
-	text string,
-) ([]float32, error) {
+func (f *FakeLLMClient) CreateEmbeddings(
+	texts []string,
+) ([][]float32, error) {
 
-	return nil, nil
+	return make([][]float32, len(texts)), nil
 }

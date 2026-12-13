@@ -7,17 +7,29 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
+)
+
+const (
+	openAIBaseURL = "https://api.openai.com/v1"
+	// requestTimeout stays below the server's write timeout, so a stalled call
+	// ends with an error response instead of a dropped connection.
+	requestTimeout = 45 * time.Second
 )
 
 // Represents the client. Needs to know which key to use
 type OpenAIClient struct {
-	APIKey string
+	APIKey     string
+	baseURL    string
+	httpClient *http.Client
 }
 
 // Constructor
 func NewOpenAIClient(apiKey string) *OpenAIClient {
 	return &OpenAIClient{
-		APIKey: apiKey,
+		APIKey:     apiKey,
+		baseURL:    openAIBaseURL,
+		httpClient: &http.Client{Timeout: requestTimeout},
 	}
 }
 
@@ -40,12 +52,13 @@ type openAIResponse struct {
 }
 
 type embeddingRequest struct {
-	Model string `json:"model"`
-	Input string `json:"input"`
+	Model string   `json:"model"`
+	Input []string `json:"input"`
 }
 
 type embeddingResponse struct {
 	Data []struct {
+		Index     int       `json:"index"`
 		Embedding []float32 `json:"embedding"`
 	} `json:"data"`
 }
@@ -74,67 +87,12 @@ func extractOpenAIText(result openAIResponse) string {
 
 // Implements the "Client" interface
 func (c *OpenAIClient) Chat(prompt string) (string, error) {
+	var result openAIResponse
 
-	// 1. Building the request
-	requestBody := openAIRequest{
+	err := c.post("/responses", openAIRequest{
 		Model: "gpt-5-mini",
 		Input: prompt,
-	}
-
-	jsonBody, err := json.Marshal(requestBody)
-	if err != nil {
-		return "", err
-	}
-
-	req, err := http.NewRequest(
-		http.MethodPost,
-		"https://api.openai.com/v1/responses",
-		bytes.NewBuffer(jsonBody),
-	)
-
-	if err != nil {
-		return "", err
-	}
-
-	req.Header.Set(
-		"Content-Type",
-		"application/json",
-	)
-
-	req.Header.Set(
-		"Authorization",
-		"Bearer "+c.APIKey,
-	)
-
-	// 2. Send
-	client := &http.Client{}
-
-	resp, err := client.Do(req)
-
-	if err != nil {
-		return "", err
-	}
-
-	defer resp.Body.Close()
-
-	// 3. Read response body once
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read openai response: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf(
-			"openai returned status %d: %s",
-			resp.StatusCode,
-			string(bytes.TrimSpace(body)),
-		)
-	}
-
-	// 4. Parse response body
-	var result openAIResponse
-	err = json.Unmarshal(body, &result)
-
+	}, &result)
 	if err != nil {
 		return "", err
 	}
@@ -147,85 +105,73 @@ func (c *OpenAIClient) Chat(prompt string) (string, error) {
 	return answer, nil
 }
 
-func (c *OpenAIClient) CreateEmbedding(
-	text string,
-) ([]float32, error) {
+// CreateEmbeddings embeds several texts in a single request.
+func (c *OpenAIClient) CreateEmbeddings(texts []string) ([][]float32, error) {
+	var result embeddingResponse
 
-	requestBody := embeddingRequest{
+	err := c.post("/embeddings", embeddingRequest{
 		Model: "text-embedding-3-small",
-		Input: text,
-	}
-
-	jsonBody, err := json.Marshal(requestBody)
-
+		Input: texts,
+	}, &result)
 	if err != nil {
 		return nil, err
 	}
 
-	req, err := http.NewRequest(
-		http.MethodPost,
-		"https://api.openai.com/v1/embeddings",
-		bytes.NewBuffer(jsonBody),
-	)
-
-	if err != nil {
-		return nil, err
+	if len(result.Data) != len(texts) {
+		return nil, fmt.Errorf(
+			"openai returned %d embeddings for %d texts",
+			len(result.Data),
+			len(texts),
+		)
 	}
 
-	req.Header.Set(
-		"Content-Type",
-		"application/json",
-	)
+	vectors := make([][]float32, len(texts))
 
-	req.Header.Set(
-		"Authorization",
-		"Bearer "+c.APIKey,
-	)
+	for _, item := range result.Data {
+		if item.Index < 0 || item.Index >= len(texts) || vectors[item.Index] != nil {
+			return nil, fmt.Errorf("openai returned an invalid embedding index: %d", item.Index)
+		}
 
-	client := &http.Client{}
+		vectors[item.Index] = item.Embedding
+	}
 
-	resp, err := client.Do(req)
+	return vectors, nil
+}
 
+// post sends a JSON request to the API and decodes a successful response.
+func (c *OpenAIClient) post(path string, payload, result any) error {
+	jsonBody, err := json.Marshal(payload)
 	if err != nil {
-		return nil, err
+		return err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, c.baseURL+path, bytes.NewBuffer(jsonBody))
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("openai request failed: %w", err)
 	}
 
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
-
 	if err != nil {
-		return nil, fmt.Errorf(
-			"failed to read embedding response: %w",
-			err,
-		)
+		return fmt.Errorf("failed to read openai response: %w", err)
 	}
 
 	if resp.StatusCode != http.StatusOK {
-
-		return nil, fmt.Errorf(
+		return fmt.Errorf(
 			"openai returned status %d: %s",
 			resp.StatusCode,
 			string(bytes.TrimSpace(body)),
 		)
 	}
 
-	var result embeddingResponse
-
-	err = json.Unmarshal(
-		body,
-		&result,
-	)
-
-	if err != nil {
-		return nil, err
-	}
-
-	if len(result.Data) == 0 {
-		return nil, fmt.Errorf(
-			"empty embedding response",
-		)
-	}
-
-	return result.Data[0].Embedding, nil
+	return json.Unmarshal(body, result)
 }

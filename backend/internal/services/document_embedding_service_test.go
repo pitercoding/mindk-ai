@@ -77,6 +77,29 @@ func TestDocumentEmbeddingServiceGenerateForChunks(
 	)
 
 	t.Run(
+		"sends chunks in batches and keeps their order",
+		func(t *testing.T) {
+
+			repository := &mocks.FakeDocumentEmbeddingRepository{}
+			generator := &mocks.FakeEmbeddingGenerator{Vector: []float32{0.1}}
+			service := NewDocumentEmbeddingService(repository, generator)
+
+			chunks := make([]models.DocumentChunk, 250)
+			for i := range chunks {
+				chunks[i] = models.DocumentChunk{ID: i + 1, Content: "chunk"}
+			}
+
+			require.NoError(t, service.GenerateForChunks(chunks))
+
+			assert.Equal(t, []int{100, 100, 50}, generator.BatchSizes)
+			require.Len(t, repository.Embeddings, 250)
+			for i, embedding := range repository.Embeddings {
+				assert.Equal(t, i+1, embedding.ChunkID)
+			}
+		},
+	)
+
+	t.Run(
 		"returns error when embedding generation fails",
 		func(t *testing.T) {
 

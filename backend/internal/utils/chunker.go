@@ -1,6 +1,9 @@
 package utils
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // SplitIntoChunks divides text into chunks based on character count
 // without breaking words.
@@ -19,7 +22,7 @@ func SplitIntoChunks(
 		chunkSize = 500
 	}
 
-	words := strings.Fields(text)
+	words := splitLongWords(strings.Fields(text), chunkSize)
 
 	chunks := make([]string, 0)
 
@@ -67,4 +70,30 @@ func SplitIntoChunks(
 	}
 
 	return chunks
+}
+
+// splitLongWords cuts words longer than maxSize bytes, on rune boundaries, so
+// that text without spaces still yields chunks small enough to be embedded.
+func splitLongWords(words []string, maxSize int) []string {
+	result := make([]string, 0, len(words))
+
+	for _, word := range words {
+		for len(word) > maxSize {
+			cut := maxSize
+			for cut > 0 && !utf8.RuneStart(word[cut]) {
+				cut--
+			}
+
+			if cut == 0 {
+				break
+			}
+
+			result = append(result, word[:cut])
+			word = word[cut:]
+		}
+
+		result = append(result, word)
+	}
+
+	return result
 }
