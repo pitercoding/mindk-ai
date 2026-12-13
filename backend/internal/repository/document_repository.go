@@ -2,6 +2,7 @@ package repository
 
 import (
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/pitercoding/mindk-ai/backend/internal/models"
@@ -140,6 +141,9 @@ func (r *DocumentRepository) Delete(id int, userID string) error {
 	return nil
 }
 
+// likeEscaper makes LIKE treat the user's wildcard characters literally.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 func (r *DocumentRepository) Search(term string, userID string) ([]models.Document, error) {
 	query := `
 		SELECT
@@ -151,10 +155,12 @@ func (r *DocumentRepository) Search(term string, userID string) ([]models.Docume
 			created_at
 		FROM documents
 		WHERE user_id = $1
-		AND (name LIKE $2 OR content LIKE $3)
+		AND (LOWER(name) LIKE LOWER($2) ESCAPE '\' OR LOWER(content) LIKE LOWER($3) ESCAPE '\')
 	`
 
-	search := "%" + term + "%"
+	// Both sides are lowered by the database, so they always fold the same way.
+	// SQLite only folds ASCII letters; PostgreSQL also folds accented ones.
+	search := "%" + likeEscaper.Replace(term) + "%"
 
 	rows, err := r.DB.Query(
 		query,

@@ -48,6 +48,7 @@ func NewNoteHandler(service NoteService) *NoteHandler {
 //	@Failure		401		{string}	string	"unauthorized"
 //	@Failure		413		{string}	string	"request body too large"
 //	@Failure		500		{string}	string	"failed to create note"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/notes [post]
 func (h *NoteHandler) CreateNote(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
@@ -124,6 +125,7 @@ func (h *NoteHandler) HandleNotes(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{array}		models.Note
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		500	{string}	string	"failed to fetch notes"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/notes [get]
 func (h *NoteHandler) GetNotes(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
@@ -157,6 +159,7 @@ func (h *NoteHandler) GetNotes(w http.ResponseWriter, r *http.Request) {
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		404	{string}	string	"note not found"
 //	@Failure		500	{string}	string	"failed to fetch note"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/notes/{id} [get]
 func (h *NoteHandler) GetNoteByID(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
@@ -221,6 +224,7 @@ func (h *NoteHandler) HandleNote(w http.ResponseWriter, r *http.Request) {
 //	@Failure		404		{string}	string	"note not found"
 //	@Failure		413		{string}	string	"request body too large"
 //	@Failure		500		{string}	string	"failed to update note"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/notes/{id} [put]
 func (h *NoteHandler) UpdateNote(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
@@ -282,6 +286,7 @@ func (h *NoteHandler) UpdateNote(w http.ResponseWriter, r *http.Request) {
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		404	{string}	string	"note not found"
 //	@Failure		500	{string}	string	"failed to delete note"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/notes/{id} [delete]
 func (h *NoteHandler) DeleteNote(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())

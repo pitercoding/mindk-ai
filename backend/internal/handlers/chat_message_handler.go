@@ -49,6 +49,7 @@ func NewChatMessageHandler(
 //	@Failure		404		{string}	string	"session not found"
 //	@Failure		413		{string}	string	"request body too large"
 //	@Failure		500		{string}	string	"failed to save message"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/chat/messages/ [post]
 func (h *ChatMessageHandler) Save(
 	w http.ResponseWriter,
@@ -154,6 +155,7 @@ func (h *ChatMessageHandler) Save(
 //	@Failure		401			{string}	string	"unauthorized"
 //	@Failure		404			{string}	string	"session not found"
 //	@Failure		500			{string}	string	"failed to fetch chat messages"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/chat/messages/{sessionId} [get]
 func (h *ChatMessageHandler) GetBySessionID(
 	w http.ResponseWriter,

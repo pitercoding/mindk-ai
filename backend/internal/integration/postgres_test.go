@@ -85,6 +85,24 @@ func TestPostgres_FullStack(t *testing.T) {
 		require.NoError(t, json.NewDecoder(res.Body).Decode(&results))
 		require.Len(t, results, 1, "LIKE-based search must match PostgreSQL the same way it does SQLite")
 
+		// LIKE is case-sensitive in PostgreSQL, unlike SQLite.
+		for _, query := range []string{"SearchABLE", "PG-DOC"} {
+			res = authedRequest(t, server.Client(), tokenA, http.MethodGet,
+				server.URL+"/documents/search?q="+query, nil)
+			require.Equal(t, http.StatusOK, res.StatusCode)
+			require.NoError(t, json.NewDecoder(res.Body).Decode(&results))
+			require.Len(t, results, 1, query)
+		}
+
+		// Wildcard characters typed by the user are searched literally.
+		for _, query := range []string{"%25", "post_res", "%5C"} {
+			res = authedRequest(t, server.Client(), tokenA, http.MethodGet,
+				server.URL+"/documents/search?q="+query, nil)
+			require.Equal(t, http.StatusOK, res.StatusCode)
+			require.NoError(t, json.NewDecoder(res.Body).Decode(&results))
+			require.Empty(t, results, query)
+		}
+
 		res = authedRequest(t, server.Client(), tokenA, http.MethodDelete, docURL, nil)
 		require.Equal(t, http.StatusNoContent, res.StatusCode)
 

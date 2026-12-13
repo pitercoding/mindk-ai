@@ -131,6 +131,7 @@ func (h *ChatSessionHandler) HandleSession(
 //	@Failure		404		{string}	string	"note not found"
 //	@Failure		413		{string}	string	"request body too large"
 //	@Failure		500		{string}	string	"failed to create session"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/chat/sessions [post]
 func (h *ChatSessionHandler) CreateSession(
 	w http.ResponseWriter,
@@ -198,6 +199,7 @@ func (h *ChatSessionHandler) CreateSession(
 //	@Success		200	{array}		models.ChatSession
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		500	{string}	string	"failed to fetch sessions"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/chat/sessions [get]
 func (h *ChatSessionHandler) GetAllSessions(
 	w http.ResponseWriter,
@@ -246,6 +248,7 @@ func (h *ChatSessionHandler) GetAllSessions(
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		404	{string}	string	"session not found"
 //	@Failure		500	{string}	string	"failed to fetch session"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/chat/sessions/{id} [get]
 func (h *ChatSessionHandler) GetSessionByID(
 	w http.ResponseWriter,
@@ -308,11 +311,11 @@ func (h *ChatSessionHandler) GetSessionByID(
 	json.NewEncoder(w).Encode(session)
 }
 
-// UpdateSession replaces the title/mode/note_id of a chat session owned by
-// the authenticated user.
+// UpdateSession replaces the title and mode of a chat session owned by the
+// authenticated user.
 //
 //	@Summary		Update chat session
-//	@Description	Replaces title, mode and note_id of an existing chat session owned by the authenticated user.
+//	@Description	Replaces the title and mode of an existing chat session owned by the authenticated user. The note of a session is set on creation: note_id in the body is not saved. The response echoes the submitted fields, not the stored session.
 //	@Tags			chat-sessions
 //	@Security		BearerAuth
 //	@Accept			json
@@ -325,6 +328,7 @@ func (h *ChatSessionHandler) GetSessionByID(
 //	@Failure		404		{string}	string	"session not found"
 //	@Failure		413		{string}	string	"request body too large"
 //	@Failure		500		{string}	string	"failed to update session"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/chat/sessions/{id} [put]
 func (h *ChatSessionHandler) UpdateSession(
 	w http.ResponseWriter,
@@ -418,6 +422,7 @@ func (h *ChatSessionHandler) UpdateSession(
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		404	{string}	string	"session not found"
 //	@Failure		500	{string}	string	"failed to delete session"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/chat/sessions/{id} [delete]
 func (h *ChatSessionHandler) DeleteSession(
 	w http.ResponseWriter,
