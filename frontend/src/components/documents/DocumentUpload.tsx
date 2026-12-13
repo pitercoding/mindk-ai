@@ -71,7 +71,7 @@ export default function DocumentUpload({
                         type="file"
                         onChange={handleFileChange}
                         disabled={uploading}
-                        hidden
+                        className="sr-only"
                     />
 
                 </label>
