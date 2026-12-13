@@ -39,7 +39,7 @@ export default function DocumentList({
             <EmptyState
                 icon={<DocumentsIcon size={20} />}
                 title="No documents yet"
-                description="Upload Markdown or text files and ask questions about them in the chat."
+                description="Upload PDF, Markdown or text files and ask questions about them in the chat."
                 actions={
                     <button
                         type="button"

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useToast } from "@/context/toast-context";
 
 import { uploadDocument } from "../../services/documentUploadService";
+import { describeError } from "@/utils/errors";
+import { UPLOAD_EXTENSIONS, uploadProblem } from "@/utils/limits";
 
 interface DocumentUploadProps {
     onUploadSuccess: () => void;
@@ -21,9 +23,22 @@ export default function DocumentUpload({
     ) {
         const selectedFile = event.target.files?.[0];
 
-        if (selectedFile) {
-            setFile(selectedFile);
+        // Lets the same file be chosen again after a refusal or an upload.
+        event.target.value = "";
+
+        if (!selectedFile) {
+            return;
         }
+
+        const problem = uploadProblem(selectedFile);
+
+        if (problem) {
+            toast.warning(problem);
+            setFile(null);
+            return;
+        }
+
+        setFile(selectedFile);
     }
 
     async function handleUpload() {
@@ -46,7 +61,7 @@ export default function DocumentUpload({
         } catch (error) {
             console.error(error);
 
-            toast.error("Error uploading document.");
+            toast.error(describeError(error, "Error uploading document."));
 
         } finally {
             setUploading(false);
@@ -60,6 +75,10 @@ export default function DocumentUpload({
                 Upload Document
             </h2>
 
+            <p>
+                PDF, Markdown or text files, up to 10 MB.
+            </p>
+
 
             <div className="document-upload-actions">
 
@@ -69,6 +88,7 @@ export default function DocumentUpload({
 
                     <input
                         type="file"
+                        accept={UPLOAD_EXTENSIONS.join(",")}
                         onChange={handleFileChange}
                         disabled={uploading}
                         className="sr-only"

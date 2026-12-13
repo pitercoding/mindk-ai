@@ -15,6 +15,7 @@ import { useSelectedKnowledge } from "@/context/selected-knowledge-context";
 
 import type { Document } from "@/types/document";
 import type { Note } from "@/types/note";
+import { MAX_SEARCH_LENGTH } from "@/utils/limits";
 
 interface KnowledgeBaseProps {
     notes: Note[];
@@ -82,6 +83,7 @@ export default function KnowledgeBase({
                     type="text"
                     placeholder="Search knowledge..."
                     aria-label="Search knowledge"
+                    maxLength={MAX_SEARCH_LENGTH}
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                 />

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import type { Note } from "@/types/note";
+import { MAX_NOTE_CONTENT_LENGTH, MAX_NOTE_TITLE_LENGTH } from "@/utils/limits";
 
 interface NoteFormProps {
     selectedNote?: Note | null;
@@ -57,6 +58,7 @@ export default function NoteForm({
                 type="text"
                 placeholder="Title"
                 aria-label="Title"
+                maxLength={MAX_NOTE_TITLE_LENGTH}
                 value={title}
                 onChange={(event) =>
                     setTitle(event.target.value)
@@ -66,6 +68,7 @@ export default function NoteForm({
             <textarea
                 placeholder="Content"
                 aria-label="Content"
+                maxLength={MAX_NOTE_CONTENT_LENGTH}
                 value={content}
                 onChange={(event) =>
                     setContent(event.target.value)

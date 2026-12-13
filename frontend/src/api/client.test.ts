@@ -78,6 +78,30 @@ describe("apiClient", () => {
         await expect(apiClient("/missing")).rejects.toThrow("API Error: 404");
     });
 
+    it("keeps the status and reason of a failed response", async () => {
+        mockFetch({ ok: false, status: 415, text: async () => "unsupported file type" });
+
+        await expect(apiClient("/documents/upload")).rejects.toMatchObject({
+            status: 415,
+            detail: "unsupported file type",
+        });
+    });
+
+    it("reports an unreachable server with status 0", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+
+        await expect(apiClient("/notes")).rejects.toMatchObject({ status: 0 });
+    });
+
+    it("leaves the content type of form data to the browser", async () => {
+        const fetchMock = mockFetch({ ok: true, text: async () => "{}" });
+
+        await apiClient("/documents/upload", { method: "POST", body: new FormData() });
+
+        const [, options] = fetchMock.mock.calls[0];
+        expect(options.headers).not.toHaveProperty("Content-Type");
+    });
+
     it("throws when the body is not valid JSON", async () => {
         mockFetch({ ok: true, text: async () => "<html>oops</html>" });
 

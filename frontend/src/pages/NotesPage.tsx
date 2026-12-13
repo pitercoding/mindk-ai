@@ -12,6 +12,7 @@ import { useToast } from "@/context/toast-context";
 import { createNote, deleteNote, getNotes, updateNote } from "@/services/noteService";
 
 import type { Note } from "@/types/note";
+import { describeError } from "@/utils/errors";
 
 export default function NotesPage() {
 
@@ -99,7 +100,7 @@ export default function NotesPage() {
                 error
             );
 
-            toast.error("Failed to create note.");
+            toast.error(describeError(error, "Failed to create note."));
 
             return false;
 
@@ -130,7 +131,7 @@ export default function NotesPage() {
         } catch (error) {
             console.error("Failed to delete note:", error,);
 
-            toast.error("Failed to delete note.");
+            toast.error(describeError(error, "Failed to delete note."));
 
         } finally {
             setDeletingId(null);
@@ -172,7 +173,7 @@ export default function NotesPage() {
                 error
             );
 
-            toast.error("Failed to update note.");
+            toast.error(describeError(error, "Failed to update note."));
 
             return false;
 
