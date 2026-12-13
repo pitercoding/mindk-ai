@@ -79,6 +79,7 @@ export default function ChatInput({
             <textarea
                 ref={textareaRef}
                 placeholder="Ask something..."
+                aria-label="Message"
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
                 onKeyDown={handleKeyDown}

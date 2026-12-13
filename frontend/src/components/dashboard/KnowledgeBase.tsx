@@ -81,6 +81,7 @@ export default function KnowledgeBase({
                 <input
                     type="text"
                     placeholder="Search knowledge..."
+                    aria-label="Search knowledge"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                 />

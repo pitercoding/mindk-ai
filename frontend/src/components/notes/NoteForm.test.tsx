@@ -85,3 +85,13 @@ describe("NoteForm", () => {
         expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
     });
 });
+
+describe("NoteForm accessibility", () => {
+
+    it("names both fields independently of their placeholders", () => {
+        setup();
+
+        expect(screen.getByRole("textbox", { name: "Title" })).toHaveAttribute("aria-label", "Title");
+        expect(screen.getByRole("textbox", { name: "Content" })).toHaveAttribute("aria-label", "Content");
+    });
+});

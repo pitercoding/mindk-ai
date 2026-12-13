@@ -183,6 +183,7 @@ export default function DocumentsPage() {
                 <input
                     type="text"
                     placeholder="Search documents..."
+                    aria-label="Search documents"
                     value={search}
                     onChange={(event) =>
                         handleSearch(event.target.value)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
@@ -85,12 +85,18 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     const toast = useToast();
     const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+    // The menu is rendered at the end of the body, far from its toggle in the
+    // tab order, so focus is moved into it and handed back by hand.
+    const menuRef = useRef<HTMLDivElement | null>(null);
+    const menuToggleRef = useRef<HTMLButtonElement | null>(null);
 
     useEffect(() => {
 
         if (!menu) {
             return;
         }
+
+        menuRef.current?.querySelector("button")?.focus();
 
         function closeMenu() {
             setMenu(null);
@@ -132,6 +138,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             return;
         }
 
+        menuToggleRef.current = event.currentTarget;
+
         const rect = event.currentTarget.getBoundingClientRect();
         const menuWidth = 120;
 
@@ -143,6 +151,33 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                 window.innerWidth - menuWidth - 8,
             ),
         });
+    }
+
+    function closeMenuFromKeyboard() {
+        setMenu(null);
+        menuToggleRef.current?.focus();
+    }
+
+    function handleMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+
+        if (event.key === "Escape") {
+            event.stopPropagation();
+            closeMenuFromKeyboard();
+            return;
+        }
+
+        if (event.key !== "Tab") {
+            return;
+        }
+
+        const actions = event.currentTarget.querySelectorAll("button");
+        const edge = event.shiftKey ? actions[0] : actions[actions.length - 1];
+
+        // Tabbing out of the menu continues from the toggle, so the default
+        // action is left to happen.
+        if (event.target === edge) {
+            closeMenuFromKeyboard();
+        }
     }
 
     function startRename(id: number, title: string) {
@@ -333,6 +368,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
                                 <input
                                     autoFocus
+                                    aria-label="Conversation title"
                                     className="conversation-rename-input"
                                     value={editingTitle}
                                     onChange={(event) =>
@@ -365,6 +401,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                             <button
                                 className="conversation-menu-toggle"
                                 disabled={isDeleting}
+                                aria-label={`Actions for ${session.title}`}
+                                aria-haspopup="true"
+                                aria-expanded={menu?.sessionId === session.id}
                                 onMouseDown={(event) => event.stopPropagation()}
                                 onClick={(event) => toggleMenu(event, session.id)}
                             >
@@ -405,7 +444,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             {menu && activeMenuSession && createPortal(
 
                 <div
+                    ref={menuRef}
                     className="conversation-menu"
+                    onKeyDown={handleMenuKeyDown}
                     style={{ top: menu.top, left: menu.left }}
                     onMouseDown={(event) => event.stopPropagation()}
                 >

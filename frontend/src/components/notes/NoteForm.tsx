@@ -56,6 +56,7 @@ export default function NoteForm({
             <input
                 type="text"
                 placeholder="Title"
+                aria-label="Title"
                 value={title}
                 onChange={(event) =>
                     setTitle(event.target.value)
@@ -64,6 +65,7 @@ export default function NoteForm({
 
             <textarea
                 placeholder="Content"
+                aria-label="Content"
                 value={content}
                 onChange={(event) =>
                     setContent(event.target.value)
