@@ -12,6 +12,11 @@ definitions:
         type: string
       session_id:
         type: integer
+      sources:
+        description: Sources lists the documents an assistant answer was based on.
+        items:
+          $ref: '#/definitions/models.ChatSource'
+        type: array
     type: object
   models.ChatRequest:
     properties:

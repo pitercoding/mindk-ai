@@ -1279,6 +1279,13 @@ const docTemplate = `{
                 },
                 "session_id": {
                     "type": "integer"
+                },
+                "sources": {
+                    "description": "Sources lists the documents an assistant answer was based on.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ChatSource"
+                    }
                 }
             }
         },

@@ -107,6 +107,7 @@ export function ChatSessionProvider({
                     id: message.id,
                     role: message.role,
                     content: message.content,
+                    sources: message.sources,
                     createdAt: message.created_at,
                 })),
             );
