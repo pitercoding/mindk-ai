@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/pitercoding/mindk-ai/backend/internal/auth"
 	"github.com/pitercoding/mindk-ai/backend/internal/httputil"
@@ -20,6 +22,9 @@ const (
 	maxDocumentBytes      = 10 << 20 // 10 MiB
 	maxDocumentNameLength = 255
 	maxSearchQueryLength  = 500
+	// maxDocumentTextLength bounds the text kept per document, in characters.
+	// Every chunk of it is embedded, so it also bounds the cost of one upload.
+	maxDocumentTextLength = 200_000
 )
 
 type DocumentService interface {
@@ -49,9 +54,9 @@ func NewDocumentHandler(service DocumentService) *DocumentHandler {
 //	@Produce		json
 //	@Param			document	body		models.Document	true	"Document to create (name and content are read; other fields are ignored)"
 //	@Success		201			{object}	models.Document
-//	@Failure		400			{string}	string	"name and content are required, or name exceeds maximum length"
+//	@Failure		400			{string}	string	"name and content are required, name too long, or content has null characters"
 //	@Failure		401			{string}	string	"unauthorized"
-//	@Failure		413			{string}	string	"request body too large"
+//	@Failure		413			{string}	string	"request body too large, or text over 200000 characters"
 //	@Failure		500			{string}	string	"failed to create document"
 //	@Router			/documents [post]
 func (h *DocumentHandler) CreateDocument(w http.ResponseWriter, r *http.Request) {
@@ -69,13 +74,23 @@ func (h *DocumentHandler) CreateDocument(w http.ResponseWriter, r *http.Request)
 	}
 
 	// 2. Simple Validation
-	if document.Name == "" || document.Content == "" {
+	if document.Name == "" || strings.TrimSpace(document.Content) == "" {
 		http.Error(w, "Name and content are required", http.StatusBadRequest)
 		return
 	}
 
 	if len(document.Name) > maxDocumentNameLength {
 		http.Error(w, "name exceeds maximum length", http.StatusBadRequest)
+		return
+	}
+
+	if strings.ContainsRune(document.Content, 0) {
+		http.Error(w, "content must not contain null characters", http.StatusBadRequest)
+		return
+	}
+
+	if utf8.RuneCountInString(document.Content) > maxDocumentTextLength {
+		http.Error(w, "document text exceeds maximum length", http.StatusRequestEntityTooLarge)
 		return
 	}
 
@@ -109,16 +124,18 @@ func (h *DocumentHandler) CreateDocument(w http.ResponseWriter, r *http.Request)
 // authenticated user.
 //
 //	@Summary		Upload document file
-//	@Description	Creates a document from an uploaded file. The file's text is extracted server-side (by extension) and stored as the document content. Maximum upload size is 10 MiB.
+//	@Description	Creates a document from an uploaded file. Accepts .pdf, .md and .txt (UTF-8). The text is extracted server-side and stored as the document content. Maximum upload size is 10 MiB and maximum extracted text is 200000 characters.
 //	@Tags			documents
 //	@Security		BearerAuth
 //	@Accept			multipart/form-data
 //	@Produce		json
 //	@Param			file	formData	file	true	"File to upload"
 //	@Success		201		{object}	models.Document
-//	@Failure		400		{string}	string	"file is required, or invalid multipart form"
+//	@Failure		400		{string}	string	"file is required, name too long, or invalid multipart form"
 //	@Failure		401		{string}	string	"unauthorized"
-//	@Failure		413		{string}	string	"request body too large (over 10 MiB)"
+//	@Failure		413		{string}	string	"file over 10 MiB, or text over 200000 characters"
+//	@Failure		415		{string}	string	"unsupported file type"
+//	@Failure		422		{string}	string	"file content could not be read or has no text"
 //	@Failure		500		{string}	string	"failed to read/save file"
 //	@Router			/documents/upload [post]
 func (h *DocumentHandler) UploadDocument(
@@ -166,22 +183,29 @@ func (h *DocumentHandler) UploadDocument(
 
 	defer file.Close()
 
-	extension := filepath.Ext(header.Filename)
+	if len(header.Filename) > maxDocumentNameLength {
+		http.Error(w, "name exceeds maximum length", http.StatusBadRequest)
+		return
+	}
+
+	extension := strings.ToLower(filepath.Ext(header.Filename))
 
 	content, err := utils.ReadFile(
 		file,
 		extension,
 	)
 	if err != nil {
+		writeReadFileError(w, r, err)
+		return
+	}
 
-		httputil.LogError(r, "failed to read uploaded file", err)
+	if strings.TrimSpace(content) == "" {
+		http.Error(w, "file has no extractable text", http.StatusUnprocessableEntity)
+		return
+	}
 
-		http.Error(
-			w,
-			"failed to read file",
-			http.StatusInternalServerError,
-		)
-
+	if utf8.RuneCountInString(content) > maxDocumentTextLength {
+		http.Error(w, "document text exceeds maximum length", http.StatusRequestEntityTooLarge)
 		return
 	}
 
@@ -218,6 +242,22 @@ func (h *DocumentHandler) UploadDocument(
 	w.WriteHeader(http.StatusCreated)
 
 	json.NewEncoder(w).Encode(document)
+}
+
+// writeReadFileError tells a problem with the uploaded file apart from a
+// failure of the server while reading it.
+func writeReadFileError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, utils.ErrUnsupportedFile):
+		http.Error(w, "unsupported file type: use .pdf, .md or .txt", http.StatusUnsupportedMediaType)
+
+	case errors.Is(err, utils.ErrUnreadableFile):
+		http.Error(w, "file content could not be read", http.StatusUnprocessableEntity)
+
+	default:
+		httputil.LogError(r, "failed to read uploaded file", err)
+		http.Error(w, "failed to read file", http.StatusInternalServerError)
+	}
 }
 
 func (h *DocumentHandler) HandleDocuments(w http.ResponseWriter, r *http.Request) {

@@ -584,7 +584,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "name and content are required, or name exceeds maximum length",
+                        "description": "name and content are required, name too long, or content has null characters",
                         "schema": {
                             "type": "string"
                         }
@@ -596,7 +596,7 @@ const docTemplate = `{
                         }
                     },
                     "413": {
-                        "description": "request body too large",
+                        "description": "request body too large, or text over 200000 characters",
                         "schema": {
                             "type": "string"
                         }
@@ -672,7 +672,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates a document from an uploaded file. The file's text is extracted server-side (by extension) and stored as the document content. Maximum upload size is 10 MiB.",
+                "description": "Creates a document from an uploaded file. Accepts .pdf, .md and .txt (UTF-8). The text is extracted server-side and stored as the document content. Maximum upload size is 10 MiB and maximum extracted text is 200000 characters.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -700,7 +700,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "file is required, or invalid multipart form",
+                        "description": "file is required, name too long, or invalid multipart form",
                         "schema": {
                             "type": "string"
                         }
@@ -712,7 +712,19 @@ const docTemplate = `{
                         }
                     },
                     "413": {
-                        "description": "request body too large (over 10 MiB)",
+                        "description": "file over 10 MiB, or text over 200000 characters",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "415": {
+                        "description": "unsupported file type",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "422": {
+                        "description": "file content could not be read or has no text",
                         "schema": {
                             "type": "string"
                         }

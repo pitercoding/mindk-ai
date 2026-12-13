@@ -48,3 +48,33 @@ func TestReadFile(t *testing.T) {
 		assert.Contains(t, err.Error(), "failed to read uploaded file")
 	})
 }
+
+func TestReadFile_Unreadable(t *testing.T) {
+	// The xref table points at the wrong offset, which makes the PDF library
+	// panic instead of returning an error.
+	wrongOffsetPDF := "%PDF-1.4\n" +
+		"1 0 obj\n<< /Type /Catalog >>\nendobj\n" +
+		"xref\n0 2\n0000000000 65535 f \n0000000003 00000 n \n" +
+		"trailer\n<< /Size 2 /Root 1 0 R >>\n" +
+		"startxref\n45\n%%EOF"
+
+	tests := []struct {
+		name      string
+		extension string
+		content   string
+	}{
+		{"binary text file", ".txt", "abc\x00def"},
+		{"invalid UTF-8", ".md", "caf\xe9"},
+		{"not a pdf", ".pdf", "this is not a pdf"},
+		{"malformed pdf", ".pdf", wrongOffsetPDF},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ReadFile(testFile{strings.NewReader(tt.content)}, tt.extension)
+
+			require.ErrorIs(t, err, ErrUnreadableFile)
+			assert.Empty(t, got)
+		})
+	}
+}
