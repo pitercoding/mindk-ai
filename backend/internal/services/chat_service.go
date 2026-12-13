@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/pitercoding/mindk-ai/backend/internal/llm"
 	"github.com/pitercoding/mindk-ai/backend/internal/models"
@@ -16,6 +17,7 @@ type NoteProvider interface {
 type ChatSessionProvider interface {
 	GetByID(id int, userID string) (*models.ChatSession, error)
 	Create(session *models.ChatSession) error
+	Delete(id int, userID string) error
 }
 
 type ChatMessageProvider interface {
@@ -75,7 +77,7 @@ func (s *ChatService) Ask(
 	mode string,
 	noteID *int,
 	title string,
-) (string, int, []models.ChatSource, error) {
+) (_ string, _ int, _ []models.ChatSource, err error) {
 
 	session, err := s.resolveSession(
 		userID,
@@ -87,6 +89,21 @@ func (s *ChatService) Ask(
 
 	if err != nil {
 		return "", 0, nil, err
+	}
+
+	// The client only learns the id of a new session from a successful answer,
+	// so keeping the session of a failed request would orphan it, and a retry
+	// would create another one.
+	if sessionID == 0 {
+		defer func() {
+			if err == nil {
+				return
+			}
+
+			if deleteErr := s.chatSessionService.Delete(session.ID, userID); deleteErr != nil {
+				err = errors.Join(err, fmt.Errorf("failed to discard the new session: %w", deleteErr))
+			}
+		}()
 	}
 
 	// History must be fetched before saving the current message, otherwise the question would be duplicated in the prompt (once as history, once as the question itself).
@@ -138,7 +155,7 @@ func (s *ChatService) Ask(
 		)
 	}
 
-	// Saved before calling the LLM so the user's input is never lost if the request to OpenAI fails afterwards.
+	// Saved before calling the LLM so that, in an existing conversation, the question is kept if the request to OpenAI fails afterwards.
 	err = s.chatMessageService.Save(
 		&models.ChatMessage{
 			SessionID: session.ID,
