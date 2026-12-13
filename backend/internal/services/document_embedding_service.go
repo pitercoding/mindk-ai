@@ -6,6 +6,10 @@ import (
 	"github.com/pitercoding/mindk-ai/backend/internal/models"
 )
 
+// embeddingBatchSize is the number of chunks sent per embedding request. With
+// chunks of at most 500 bytes it stays well within the API limits.
+const embeddingBatchSize = 100
+
 type DocumentEmbeddingRepository interface {
 	Create(documentEmbedding *models.DocumentEmbedding) error
 	CreateMany([]models.DocumentEmbedding) error
@@ -52,29 +56,35 @@ func (s *DocumentEmbeddingService) GenerateForChunks(
 		len(chunks),
 	)
 
-	for _, chunk := range chunks {
+	for start := 0; start < len(chunks); start += embeddingBatchSize {
 
-		vector, err := s.generator.Generate(
-			chunk.Content,
-		)
+		batch := chunks[start:min(start+embeddingBatchSize, len(chunks))]
 
+		texts := make([]string, len(batch))
+		for i, chunk := range batch {
+			texts[i] = chunk.Content
+		}
+
+		vectors, err := s.generator.GenerateBatch(texts)
 		if err != nil {
 			return err
 		}
 
-		jsonVector, err := json.Marshal(vector)
+		for i, chunk := range batch {
 
-		if err != nil {
-			return err
+			jsonVector, err := json.Marshal(vectors[i])
+			if err != nil {
+				return err
+			}
+
+			embeddings = append(
+				embeddings,
+				models.DocumentEmbedding{
+					ChunkID:   chunk.ID,
+					Embedding: string(jsonVector),
+				},
+			)
 		}
-
-		embeddings = append(
-			embeddings,
-			models.DocumentEmbedding{
-				ChunkID:   chunk.ID,
-				Embedding: string(jsonVector),
-			},
-		)
 	}
 
 	return s.repo.CreateMany(embeddings)

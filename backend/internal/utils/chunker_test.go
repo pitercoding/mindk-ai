@@ -1,6 +1,9 @@
 package utils
 
 import (
+	"unicode/utf8"
+
+	"github.com/stretchr/testify/assert"
 	"strings"
 	"testing"
 )
@@ -104,4 +107,18 @@ func TestSplitIntoChunks(t *testing.T) {
 			)
 		}
 	})
+}
+
+func TestSplitIntoChunks_BreaksOversizedWords(t *testing.T) {
+	// Text without spaces, such as CJK or minified JSON, must not produce a
+	// chunk too large to be embedded.
+	text := "intro " + strings.Repeat("é", 700) + " outro"
+
+	chunks := SplitIntoChunks(text, 500)
+
+	for _, chunk := range chunks {
+		assert.LessOrEqual(t, len(chunk), 500)
+		assert.True(t, utf8.ValidString(chunk))
+	}
+	assert.Equal(t, strings.ReplaceAll(text, " ", ""), strings.ReplaceAll(strings.Join(chunks, ""), " ", ""))
 }
