@@ -6,6 +6,7 @@ import { useChatSession } from "@/context/chat-session-context";
 import { useSelectedKnowledge } from "@/context/selected-knowledge-context";
 
 import type { ChatMode } from "@/types/chat-session";
+import { toSessionTitle } from "@/utils/text";
 
 
 export default function ChatPanel() {
@@ -40,10 +41,12 @@ export default function ChatPanel() {
         await sendMessage(message, {
             mode: chatMode,
             noteId: chatMode === "note" ? selectedNote?.id : undefined,
+            // The header shows the title of a note conversation as the name
+            // of its note; other conversations are named after the question.
             title:
                 chatMode === "note" && selectedNote
                     ? selectedNote.title
-                    : undefined,
+                    : toSessionTitle(message),
         });
     }
 
