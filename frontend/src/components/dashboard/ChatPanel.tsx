@@ -26,7 +26,9 @@ export default function ChatPanel() {
     const [newChatMode, setNewChatMode] = useState<ChatMode>("knowledge");
 
     const isExistingSession = currentSessionId !== null;
-    const chatMode: ChatMode = currentSession?.mode ?? newChatMode;
+    // A new chat can only use note mode while a note is selected.
+    const chatMode: ChatMode =
+        currentSession?.mode ?? (selectedNote ? newChatMode : "knowledge");
 
     async function handleSend(message: string) {
 
