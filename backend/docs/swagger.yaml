@@ -117,11 +117,12 @@ paths:
       - application/json
       description: Sends a message to the assistant. If session_id is omitted or 0,
         a new session is created automatically and mode ("knowledge" or "note") is
-        then required; note-mode sessions also require note_id. In "knowledge" mode
-        the answer is grounded in the user's notes and, when relevant, a semantic
-        search over their documents (returned as sources). In "note" mode the answer
-        is grounded in a single note. This endpoint has a stricter rate limit than
-        the rest of the API (10 requests/minute per user) because it drives LLM calls.
+        then required; note-mode sessions also require note_id. A session created
+        by a request that fails is discarded. In "knowledge" mode the answer is grounded
+        in the user's notes and, when relevant, a semantic search over their documents
+        (returned as sources). In "note" mode the answer is grounded in a single note.
+        This endpoint has a stricter rate limit than the rest of the API (10 requests/minute
+        per user) because it drives LLM calls.
       parameters:
       - description: Chat message
         in: body
