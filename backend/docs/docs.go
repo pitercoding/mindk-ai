@@ -150,6 +150,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to save message",
                         "schema": {
@@ -211,6 +217,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to fetch chat messages",
                         "schema": {
@@ -247,6 +259,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
                         "schema": {
                             "type": "string"
                         }
@@ -318,6 +336,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to create session",
                         "schema": {
@@ -376,6 +400,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to fetch session",
                         "schema": {
@@ -390,7 +420,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Replaces title, mode and note_id of an existing chat session owned by the authenticated user.",
+                "description": "Replaces the title and mode of an existing chat session owned by the authenticated user. The note of a session is set on creation: note_id in the body is not saved. The response echoes the submitted fields, not the stored session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -450,6 +480,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to update session",
                         "schema": {
@@ -500,6 +536,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to delete session",
                         "schema": {
@@ -536,6 +578,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
                         "schema": {
                             "type": "string"
                         }
@@ -601,6 +649,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to create document",
                         "schema": {
@@ -617,7 +671,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Searches the authenticated user's documents by semantic relevance to the query.",
+                "description": "Returns the authenticated user's documents whose name or content contains the query, ignoring case (ASCII letters only on SQLite). This is a text match, not a semantic search.",
                 "produces": [
                     "application/json"
                 ],
@@ -652,6 +706,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
                         "schema": {
                             "type": "string"
                         }
@@ -729,6 +789,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to read/save file",
                         "schema": {
@@ -787,6 +853,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to fetch document",
                         "schema": {
@@ -833,6 +905,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "document not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
                         "schema": {
                             "type": "string"
                         }
@@ -900,6 +978,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to fetch notes",
                         "schema": {
@@ -961,6 +1045,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to create note",
                         "schema": {
@@ -1015,6 +1105,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "note not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
                         "schema": {
                             "type": "string"
                         }
@@ -1093,6 +1189,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "500": {
                         "description": "failed to update note",
                         "schema": {
@@ -1139,6 +1241,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "note not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limit exceeded (see Retry-After header)",
                         "schema": {
                             "type": "string"
                         }
@@ -1319,7 +1427,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "MindK AI API",
-	Description:      "MindK AI API: notes, documents with semantic search (RAG), and AI chat over that content.\nAll endpoints require authentication except /health.",
+	Description:      "MindK AI API: notes, documents with text search, and AI chat that answers from that content (RAG).\nAll endpoints require authentication except /health.\nAuthenticated requests are rate limited per user: 10 per minute for POST /chat and 60 per minute for everything else.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

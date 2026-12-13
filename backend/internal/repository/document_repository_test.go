@@ -70,3 +70,35 @@ func TestDocumentRepository_UserOwnership(t *testing.T) {
 		assert.ErrorIs(t, err, sql.ErrNoRows)
 	})
 }
+
+func TestDocumentRepository_Search(t *testing.T) {
+	repo := NewDocumentRepository(newTestDB(t))
+
+	const user = "user_a"
+
+	for _, name := range []string{"Report_2026.txt", "Report 2026.txt"} {
+		require.NoError(t, repo.Create(&models.Document{
+			UserID: user, Name: name, Type: ".txt", Content: "Growth of 50% in Évora",
+		}))
+	}
+
+	tests := []struct {
+		term string
+		want int
+	}{
+		{"report", 2},
+		{"GROWTH", 2},
+		{"Évora", 2},
+		{"50%", 2},
+		{"5%0", 0},
+		{"report_", 1},
+		{`\`, 0},
+	}
+
+	for _, tt := range tests {
+		results, err := repo.Search(tt.term, user)
+
+		require.NoError(t, err, tt.term)
+		assert.Len(t, results, tt.want, tt.term)
+	}
+}

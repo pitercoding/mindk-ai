@@ -58,6 +58,7 @@ func NewDocumentHandler(service DocumentService) *DocumentHandler {
 //	@Failure		401			{string}	string	"unauthorized"
 //	@Failure		413			{string}	string	"request body too large, or text over 200000 characters"
 //	@Failure		500			{string}	string	"failed to create document"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/documents [post]
 func (h *DocumentHandler) CreateDocument(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
@@ -137,6 +138,7 @@ func (h *DocumentHandler) CreateDocument(w http.ResponseWriter, r *http.Request)
 //	@Failure		415		{string}	string	"unsupported file type"
 //	@Failure		422		{string}	string	"file content could not be read or has no text"
 //	@Failure		500		{string}	string	"failed to read/save file"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/documents/upload [post]
 func (h *DocumentHandler) UploadDocument(
 	w http.ResponseWriter,
@@ -284,6 +286,7 @@ func (h *DocumentHandler) HandleDocuments(w http.ResponseWriter, r *http.Request
 //	@Success		200	{array}		models.Document
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		500	{string}	string	"failed to fetch documents"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/documents [get]
 func (h *DocumentHandler) GetDocuments(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
@@ -317,6 +320,7 @@ func (h *DocumentHandler) GetDocuments(w http.ResponseWriter, r *http.Request) {
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		404	{string}	string	"document not found"
 //	@Failure		500	{string}	string	"failed to fetch document"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/documents/{id} [get]
 func (h *DocumentHandler) GetDocumentByID(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
@@ -373,6 +377,7 @@ func (h *DocumentHandler) HandleDocument(w http.ResponseWriter, r *http.Request)
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		404	{string}	string	"document not found"
 //	@Failure		500	{string}	string	"failed to delete document"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/documents/{id} [delete]
 func (h *DocumentHandler) DeleteDocument(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
@@ -402,11 +407,11 @@ func (h *DocumentHandler) DeleteDocument(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// SearchDocuments performs a semantic search over the authenticated user's
-// documents and returns the matching documents.
+// SearchDocuments returns the authenticated user's documents whose name or
+// content contains the query.
 //
 //	@Summary		Search documents
-//	@Description	Searches the authenticated user's documents by semantic relevance to the query.
+//	@Description	Returns the authenticated user's documents whose name or content contains the query, ignoring case (ASCII letters only on SQLite). This is a text match, not a semantic search.
 //	@Tags			documents
 //	@Security		BearerAuth
 //	@Produce		json
@@ -415,6 +420,7 @@ func (h *DocumentHandler) DeleteDocument(w http.ResponseWriter, r *http.Request)
 //	@Failure		400	{string}	string	"query parameter q is required, or exceeds maximum length"
 //	@Failure		401	{string}	string	"unauthorized"
 //	@Failure		500	{string}	string	"failed to search documents"
+//	@Failure		429	{string}	string	"rate limit exceeded (see Retry-After header)"
 //	@Router			/documents/search [get]
 func (h *DocumentHandler) SearchDocuments(
 	w http.ResponseWriter,

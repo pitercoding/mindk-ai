@@ -29,8 +29,9 @@ const (
 
 // @title MindK AI API
 // @version 1.0
-// @description MindK AI API: notes, documents with semantic search (RAG), and AI chat over that content.
+// @description MindK AI API: notes, documents with text search, and AI chat that answers from that content (RAG).
 // @description All endpoints require authentication except /health.
+// @description Authenticated requests are rate limited per user: 10 per minute for POST /chat and 60 per minute for everything else.
 //
 // @BasePath /
 //
