@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -105,4 +106,63 @@ func TestContextBuilder_Build_PartialContext(t *testing.T) {
 
 	assert.Contains(t, prompt, documentContext)
 	assert.NotContains(t, prompt, "No documents available.")
+}
+
+func TestContextBuilder_Build_LimitsNotes(t *testing.T) {
+	// Notes arrive newest first, as the repository returns them.
+	notes := []models.Note{
+		{Title: "Newest", Content: strings.Repeat("a", 30_000)},
+		{Title: "Too big to fit", Content: strings.Repeat("b", 30_000)},
+		{Title: "Small and old", Content: "still fits"},
+	}
+
+	prompt := NewContextBuilder().Build("question", notes, nil, "")
+
+	assert.Contains(t, prompt, "Title: Newest")
+	assert.NotContains(t, prompt, "Title: Too big to fit")
+	assert.Contains(t, prompt, "Title: Small and old")
+	assert.Contains(t, prompt, "1 note(s) left out")
+}
+
+func TestContextBuilder_Build_KeepsASingleLargeNoteWhole(t *testing.T) {
+	// The largest note the API accepts must reach the model untouched, since
+	// in note mode it is the whole context.
+	content := strings.Repeat("a", 50_000)
+
+	prompt := NewContextBuilder().Build(
+		"question",
+		[]models.Note{{Title: "Big", Content: content}},
+		nil,
+		"",
+	)
+
+	assert.Contains(t, prompt, content)
+	assert.NotContains(t, prompt, "left out")
+}
+
+func TestContextBuilder_Build_KeepsOnlyRecentHistory(t *testing.T) {
+	messages := make([]models.ChatMessage, 14)
+	for i := range messages {
+		messages[i] = models.ChatMessage{Role: "user", Content: fmt.Sprintf("message-%02d", i)}
+	}
+
+	prompt := NewContextBuilder().Build("question", nil, messages, "")
+
+	assert.NotContains(t, prompt, "message-03")
+	assert.Contains(t, prompt, "message-04")
+	assert.Contains(t, prompt, "message-13")
+	assert.Less(t, strings.Index(prompt, "message-04"), strings.Index(prompt, "message-13"))
+}
+
+func TestContextBuilder_Build_LimitsHistorySize(t *testing.T) {
+	messages := []models.ChatMessage{
+		{Role: "user", Content: "oldest " + strings.Repeat("a", 10_000)},
+		{Role: "assistant", Content: "newest " + strings.Repeat("b", 20_000)},
+	}
+
+	prompt := NewContextBuilder().Build("question", nil, messages, "")
+
+	// The latest message is kept even when it alone is over the limit.
+	assert.Contains(t, prompt, "newest ")
+	assert.NotContains(t, prompt, "oldest ")
 }
