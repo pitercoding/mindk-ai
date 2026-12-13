@@ -4,77 +4,51 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
-	"os"
 	"strings"
 
 	"github.com/ledongthuc/pdf"
 )
 
-func ReadPDF(file multipart.File) (string, error) {
-
-	tempFile, err := os.CreateTemp("", "*.pdf")
+// ReadPDF extracts the plain text of a PDF. A PDF without a text layer, such
+// as a scanned page, yields only whitespace.
+func ReadPDF(file multipart.File) (text string, err error) {
+	size, err := file.Seek(0, io.SeekEnd)
 	if err != nil {
-		return "", fmt.Errorf(
-			"failed to create temporary file: %w",
-			err,
-		)
+		return "", fmt.Errorf("failed to measure pdf: %w", err)
 	}
 
-	defer os.Remove(tempFile.Name())
+	// The PDF library panics on some malformed files.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			text, err = "", fmt.Errorf("%w: invalid pdf: %v", ErrUnreadableFile, recovered)
+		}
+	}()
 
-	_, err = io.Copy(tempFile, file)
+	reader, err := pdf.NewReader(file, size)
 	if err != nil {
-		tempFile.Close()
-
-		return "", fmt.Errorf(
-			"failed to save temporary pdf: %w",
-			err,
-		)
+		return "", fmt.Errorf("%w: failed to open pdf: %w", ErrUnreadableFile, err)
 	}
-
-	err = tempFile.Close()
-	if err != nil {
-		return "", fmt.Errorf(
-			"failed to close temporary file: %w",
-			err,
-		)
-	}
-
-	pdfFile, reader, err := pdf.Open(tempFile.Name())
-
-	if err != nil {
-		return "", fmt.Errorf(
-			"failed to open pdf: %w",
-			err,
-		)
-	}
-
-	defer pdfFile.Close()
 
 	var content strings.Builder
 
 	totalPages := reader.NumPage()
 
 	for pageIndex := 1; pageIndex <= totalPages; pageIndex++ {
-
 		page := reader.Page(pageIndex)
 
 		if page.V.IsNull() {
 			continue
 		}
 
-		text, err := page.GetPlainText(nil)
-
+		pageText, err := page.GetPlainText(nil)
 		if err != nil {
-			return "", fmt.Errorf(
-				"failed to extract pdf text: %w",
-				err,
-			)
+			return "", fmt.Errorf("%w: failed to extract pdf text: %w", ErrUnreadableFile, err)
 		}
 
-		content.WriteString(text)
+		content.WriteString(pageText)
 		content.WriteString("\n")
 	}
 
-	return content.String(), nil
+	// Fonts with unusual encodings can produce bytes that PostgreSQL rejects.
+	return strings.ReplaceAll(strings.ToValidUTF8(content.String(), ""), "\x00", ""), nil
 }
