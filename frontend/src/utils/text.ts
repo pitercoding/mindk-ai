@@ -67,3 +67,29 @@ export function stripTitleHeading(content: string, title: string): string {
         "",
     );
 }
+
+// 49 characters plus the ellipsis stay within the API limit of 200 bytes even
+// when every character takes four.
+const MAX_TITLE_CHARS = 49;
+
+/** Names a new conversation after its first question. */
+export function toSessionTitle(message: string): string {
+
+    const text = message.replace(/\s+/g, " ").trim();
+    // Split by code point, so a character is never cut in half.
+    const chars = Array.from(text);
+
+    if (chars.length <= MAX_TITLE_CHARS) {
+        return text;
+    }
+
+    // One extra character shows whether the limit falls between two words.
+    const head = chars.slice(0, MAX_TITLE_CHARS + 1).join("");
+    const lastSpace = head.lastIndexOf(" ");
+
+    const title = lastSpace > 0
+        ? head.slice(0, lastSpace)
+        : chars.slice(0, MAX_TITLE_CHARS).join("");
+
+    return `${title}…`;
+}

@@ -85,3 +85,15 @@ describe("Sidebar conversation menu", () => {
         expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     });
 });
+
+describe("Sidebar navigation", () => {
+
+    it("announces only Links as coming soon", () => {
+        renderSidebar();
+
+        expect(screen.getByText("Links")).toBeInTheDocument();
+        expect(screen.getAllByText("Soon")).toHaveLength(1);
+        expect(screen.queryByText("PDFs")).not.toBeInTheDocument();
+        expect(screen.queryByText("Settings")).not.toBeInTheDocument();
+    });
+});

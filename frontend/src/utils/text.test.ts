@@ -5,6 +5,7 @@ import {
     formatDate,
     stripTitleHeading,
     toPlainText,
+    toSessionTitle,
 } from "@/utils/text";
 
 describe("toPlainText", () => {
@@ -78,5 +79,24 @@ describe("stripTitleHeading", () => {
 
     it("treats regex characters in the title literally", () => {
         expect(stripTitleHeading("# a.b (c)\nBody", "a.b (c)")).toBe("Body");
+    });
+});
+
+describe("toSessionTitle", () => {
+
+    it("keeps a short question as it is, on a single line", () => {
+        expect(toSessionTitle("  What is\n\nRAG?  ")).toBe("What is RAG?");
+    });
+
+    it("cuts a long question between words", () => {
+        expect(toSessionTitle("How does the retrieval step pick which chunks are sent to the model?"))
+            .toBe("How does the retrieval step pick which chunks are…");
+    });
+
+    it("stays within the API limit of 200 bytes, without splitting characters", () => {
+        const title = toSessionTitle("\u{1F600}".repeat(120));
+
+        expect(title).toBe("\u{1F600}".repeat(49) + "…");
+        expect(new TextEncoder().encode(title).length).toBeLessThanOrEqual(200);
     });
 });

@@ -71,25 +71,6 @@ export function LinksIcon(props: IconProps) {
     );
 }
 
-export function PdfIcon(props: IconProps) {
-    return (
-        <Icon {...props}>
-            <path d="M14 3.5H7A2 2 0 0 0 5 5.5v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10z" />
-            <path d="M14 3.5v5h5" />
-            <path d="M8.5 16.5v-3h1.3a1.2 1.2 0 0 1 0 2.4H8.5" />
-        </Icon>
-    );
-}
-
-export function SettingsIcon(props: IconProps) {
-    return (
-        <Icon {...props}>
-            <circle cx="12" cy="12" r="3" />
-            <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18" />
-        </Icon>
-    );
-}
-
 export function EditIcon(props: IconProps) {
     return (
         <Icon {...props}>

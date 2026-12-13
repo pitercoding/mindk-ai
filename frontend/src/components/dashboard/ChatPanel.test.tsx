@@ -65,7 +65,7 @@ describe("ChatPanel", () => {
         expect(sendMessage).toHaveBeenCalledWith("Hello", {
             mode: "knowledge",
             noteId: undefined,
-            title: undefined,
+            title: "Hello",
         });
     });
 

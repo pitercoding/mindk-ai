@@ -11,8 +11,6 @@ import {
     HomeIcon,
     LinksIcon,
     NotesIcon,
-    PdfIcon,
-    SettingsIcon,
     UploadIcon,
 } from "@/components/common/icons";
 
@@ -41,16 +39,6 @@ const menuItems = [
     {
         label: "Links",
         icon: <LinksIcon />,
-        soon: true as const,
-    },
-    {
-        label: "PDFs",
-        icon: <PdfIcon />,
-        soon: true as const,
-    },
-    {
-        label: "Settings",
-        icon: <SettingsIcon />,
         soon: true as const,
     },
 ];
