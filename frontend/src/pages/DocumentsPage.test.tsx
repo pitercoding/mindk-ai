@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -132,6 +132,67 @@ describe("DocumentsPage", () => {
 
         expect(await screen.findByText("notes.txt")).toBeInTheDocument();
         expect(documentService.getDocuments).toHaveBeenCalledTimes(2);
+    });
+
+    it("waits for the user to stop typing before searching", async () => {
+        documentService.getDocuments.mockResolvedValue(documents);
+        documentService.searchDocuments.mockResolvedValue([documents[0]]);
+
+        renderPage();
+        await screen.findByText("guide.md");
+
+        await userEvent.type(screen.getByPlaceholderText("Search documents..."), "guide");
+
+        await vi.waitFor(() => {
+            expect(screen.queryByText("notes.txt")).not.toBeInTheDocument();
+        });
+        expect(documentService.searchDocuments).toHaveBeenCalledTimes(1);
+        expect(documentService.searchDocuments).toHaveBeenCalledWith("guide");
+    });
+
+    it("ignores a response that arrives after a newer one", async () => {
+        const resolvers: ((found: Document[]) => void)[] = [];
+        documentService.getDocuments.mockResolvedValue(documents);
+        documentService.searchDocuments.mockImplementation(
+            () => new Promise<Document[]>((resolve) => resolvers.push(resolve)),
+        );
+
+        renderPage();
+        await screen.findByText("guide.md");
+
+        const input = screen.getByPlaceholderText("Search documents...");
+        await userEvent.type(input, "g");
+        await vi.waitFor(() => expect(resolvers).toHaveLength(1));
+        await userEvent.type(input, "u");
+        await vi.waitFor(() => expect(resolvers).toHaveLength(2));
+
+        await act(async () => resolvers[1]([documents[0]]));
+        await act(async () => resolvers[0]([documents[1]]));
+
+        expect(screen.getByText("guide.md")).toBeInTheDocument();
+        expect(screen.queryByText("notes.txt")).not.toBeInTheDocument();
+    });
+
+    it("keeps the search applied after an upload", async () => {
+        documentService.getDocuments.mockResolvedValue(documents);
+        documentService.searchDocuments.mockResolvedValue([documents[0]]);
+
+        renderPage();
+        await screen.findByText("guide.md");
+
+        await userEvent.type(screen.getByPlaceholderText("Search documents..."), "g");
+        await vi.waitFor(() => {
+            expect(documentService.searchDocuments).toHaveBeenCalledTimes(1);
+        });
+
+        await userEvent.click(screen.getByRole("button", { name: "Fake upload done" }));
+
+        await vi.waitFor(() => {
+            expect(documentService.searchDocuments).toHaveBeenCalledTimes(2);
+        });
+        expect(documentService.getDocuments).toHaveBeenCalledTimes(1);
+        expect(await screen.findByText("guide.md")).toBeInTheDocument();
+        expect(screen.queryByText("notes.txt")).not.toBeInTheDocument();
     });
 
     it("shows an error toast when the search fails", async () => {

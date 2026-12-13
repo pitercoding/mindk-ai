@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import EmptyState from "@/components/common/EmptyState";
@@ -17,6 +17,9 @@ import {
 
 import type { Document } from "@/types/document";
 
+// How long the user has to stop typing before the search is sent.
+const SEARCH_DEBOUNCE_MS = 300;
+
 
 export default function DocumentsPage() {
 
@@ -28,48 +31,76 @@ export default function DocumentsPage() {
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [documentToDelete, setDocumentToDelete] = useState<Document | null>(null);
     const [search, setSearch] = useState("");
+    // The term that produced the documents on screen, which lags behind the input.
+    const [appliedSearch, setAppliedSearch] = useState("");
+
+    const searchTerm = useRef("");
+    const searchTimer = useRef<number | undefined>(undefined);
+    const latestRequest = useRef(0);
 
 
+    // Every load of the list goes through here: it runs the current search, if
+    // any, and drops the response when a newer request has been made since.
     // Does not touch state before the first await, so it can run from an
-    // effect (isLoading starts as true). Use reloadDocuments for manual reloads.
-    async function loadDocuments() {
+    // effect (isLoading starts as true).
+    const fetchDocuments = useCallback(async () => {
+
+        window.clearTimeout(searchTimer.current);
+
+        const request = ++latestRequest.current;
+        const query = searchTerm.current.trim() ? searchTerm.current : "";
 
         try {
 
-            const response = await getDocuments();
+            const response = query
+                ? await searchDocuments(query)
+                : await getDocuments();
+
+            if (request !== latestRequest.current) {
+                return;
+            }
 
             setDocuments(response);
+            setAppliedSearch(query);
             setError(null);
 
         } catch (error) {
 
-            console.error(
-                "Failed to load documents:",
-                error,
-            );
+            if (request !== latestRequest.current) {
+                return;
+            }
 
-            setError("Failed to load documents.");
+            if (query) {
 
-        } finally {
+                console.error("Failed to search documents:", error);
+                toast.error("Failed to search documents.");
 
-            setIsLoading(false);
+            } else {
+
+                console.error("Failed to load documents:", error);
+                setError("Failed to load documents.");
+            }
         }
-    }
+
+        setIsLoading(false);
+    }, [toast]);
 
 
     function reloadDocuments() {
         setIsLoading(true);
         setError(null);
 
-        return loadDocuments();
+        return fetchDocuments();
     }
 
 
-    async function handleSearch(
+    function handleSearch(
         value: string,
     ) {
 
         setSearch(value);
+        searchTerm.current = value;
+        window.clearTimeout(searchTimer.current);
 
         if (!value.trim()) {
 
@@ -78,24 +109,7 @@ export default function DocumentsPage() {
             return;
         }
 
-
-        try {
-
-            const response =
-                await searchDocuments(value);
-
-            setDocuments(response);
-
-        } catch (error) {
-
-            console.error(
-                "Failed to search documents:",
-                error,
-            );
-
-            toast.error("Failed to search documents.");
-
-        }
+        searchTimer.current = window.setTimeout(fetchDocuments, SEARCH_DEBOUNCE_MS);
     }
 
 
@@ -140,8 +154,10 @@ export default function DocumentsPage() {
 
         // Deferred to a microtask: the loader sets state once its request
         // resolves, and react-hooks/set-state-in-effect disallows a direct call.
-        Promise.resolve().then(loadDocuments);
-    }, []);
+        Promise.resolve().then(fetchDocuments);
+
+        return () => window.clearTimeout(searchTimer.current);
+    }, [fetchDocuments]);
 
 
     return (
@@ -204,7 +220,7 @@ export default function DocumentsPage() {
                         documents={documents}
                         deletingId={deletingId}
                         onDelete={requestDelete}
-                        search={search}
+                        search={appliedSearch}
                     />
                 )
             }
