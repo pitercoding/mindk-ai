@@ -16,6 +16,8 @@ import {
 } from "@/services/documentService";
 
 import type { Document } from "@/types/document";
+import { describeError } from "@/utils/errors";
+import { MAX_SEARCH_LENGTH } from "@/utils/limits";
 
 // How long the user has to stop typing before the search is sent.
 const SEARCH_DEBOUNCE_MS = 300;
@@ -73,7 +75,7 @@ export default function DocumentsPage() {
             if (query) {
 
                 console.error("Failed to search documents:", error);
-                toast.error("Failed to search documents.");
+                toast.error(describeError(error, "Failed to search documents."));
 
             } else {
 
@@ -142,7 +144,7 @@ export default function DocumentsPage() {
                 error,
             );
 
-            toast.error("Failed to delete document.");
+            toast.error(describeError(error, "Failed to delete document."));
 
         } finally {
             setDeletingId(null);
@@ -183,6 +185,7 @@ export default function DocumentsPage() {
                 <input
                     type="text"
                     placeholder="Search documents..."
+                    maxLength={MAX_SEARCH_LENGTH}
                     aria-label="Search documents"
                     value={search}
                     onChange={(event) =>

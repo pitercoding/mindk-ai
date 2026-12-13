@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { MAX_CHAT_MESSAGE_LENGTH } from "@/utils/limits";
 
 interface ChatInputProps {
     onSend: (message: string) => void;
@@ -80,6 +81,7 @@ export default function ChatInput({
                 ref={textareaRef}
                 placeholder="Ask something..."
                 aria-label="Message"
+                maxLength={MAX_CHAT_MESSAGE_LENGTH}
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
                 onKeyDown={handleKeyDown}

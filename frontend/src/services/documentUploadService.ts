@@ -1,10 +1,9 @@
-import { getToken } from "@clerk/react";
-
-import { API_URL } from "@/api/client";
+import { apiClient } from "@/api/client";
+import type { Document } from "@/types/document";
 
 export async function uploadDocument(
     file: File,
-) {
+): Promise<Document> {
 
     const formData = new FormData();
 
@@ -13,25 +12,11 @@ export async function uploadDocument(
         file,
     );
 
-    const token = await getToken();
-
-    const response = await fetch(
-        `${API_URL}/documents/upload`,
+    return apiClient<Document>(
+        "/documents/upload",
         {
             method: "POST",
             body: formData,
-            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         },
     );
-
-    if (!response.ok) {
-
-        const errorMessage = await response.text();
-
-        throw new Error(
-            errorMessage,
-        );
-    }
-
-    return response.json();
 }

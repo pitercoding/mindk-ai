@@ -18,6 +18,8 @@ import {
 
 import { useChatSession } from "@/context/chat-session-context";
 import { useToast } from "@/context/toast-context";
+import { describeError } from "@/utils/errors";
+import { MAX_SESSION_TITLE_LENGTH } from "@/utils/limits";
 
 const menuItems = [
     {
@@ -200,7 +202,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             await renameSession(id, title);
         } catch (error) {
             console.error("Failed to rename conversation:", error);
-            toast.error("Unable to rename conversation.");
+            toast.error(describeError(error, "Unable to rename conversation."));
         }
     }
 
@@ -219,7 +221,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             toast.success("Conversation deleted.");
         } catch (error) {
             console.error("Failed to delete conversation:", error);
-            toast.error("Unable to delete conversation.");
+            toast.error(describeError(error, "Unable to delete conversation."));
         } finally {
             setPendingDeleteId(null);
         }
@@ -369,6 +371,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                                 <input
                                     autoFocus
                                     aria-label="Conversation title"
+                                    maxLength={MAX_SESSION_TITLE_LENGTH}
                                     className="conversation-rename-input"
                                     value={editingTitle}
                                     onChange={(event) =>

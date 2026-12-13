@@ -22,6 +22,7 @@ import {
 
 import type { ChatSession } from "@/types/chat-session";
 import type { Message } from "@/types/message";
+import { describeError } from "@/utils/errors";
 
 interface ChatSessionProviderProps {
     children: ReactNode;
@@ -197,7 +198,10 @@ export function ChatSessionProvider({
                 {
                     id: crypto.randomUUID(),
                     role: "assistant",
-                    content: "Unable to process your request. Please try again.",
+                    content: describeError(
+                        error,
+                        "Unable to process your request. Please try again.",
+                    ),
                     status: "error",
                     createdAt: new Date().toISOString(),
                 },
