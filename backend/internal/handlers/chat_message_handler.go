@@ -101,6 +101,9 @@ func (h *ChatMessageHandler) Save(
 		return
 	}
 
+	// Only the server records sources, when it answers a question.
+	message.Sources = nil
+
 	err := h.Service.Save(&message, userID)
 
 	if err != nil {

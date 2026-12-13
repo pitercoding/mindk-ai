@@ -66,6 +66,20 @@ func TestRun_SQLite(t *testing.T) {
 		require.NoError(t, Run(db, DialectSQLite))
 	})
 
+	t.Run("adds sources and the session index to chat messages", func(t *testing.T) {
+		db := openSQLite(t)
+		require.NoError(t, Run(db, DialectSQLite))
+
+		_, err := db.Exec("SELECT sources FROM chat_messages")
+		assert.NoError(t, err)
+
+		var index string
+		err = db.QueryRow(
+			"SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_chat_messages_session_id'",
+		).Scan(&index)
+		assert.NoError(t, err)
+	})
+
 	t.Run("adds user_id to the owned tables", func(t *testing.T) {
 		db := openSQLite(t)
 		require.NoError(t, Run(db, DialectSQLite))

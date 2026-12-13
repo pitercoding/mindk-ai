@@ -404,6 +404,10 @@ func TestChatServiceAsk(t *testing.T) {
 				tt.expectedAnswer,
 				chatMessageService.Saved[1].Content,
 			)
+
+			// The sources are stored with the answer, never with the question.
+			assert.Nil(t, chatMessageService.Saved[0].Sources)
+			assert.Equal(t, tt.expectedSources, chatMessageService.Saved[1].Sources)
 		})
 	}
 }

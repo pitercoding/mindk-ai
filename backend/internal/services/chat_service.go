@@ -188,6 +188,7 @@ func (s *ChatService) Ask(
 			SessionID: session.ID,
 			Role:      "assistant",
 			Content:   answer,
+			Sources:   documentSources,
 		},
 		userID,
 	)

@@ -57,3 +57,33 @@ func TestChatMessageRepository(t *testing.T) {
 		assert.Empty(t, messages)
 	})
 }
+
+func TestChatMessageRepository_Sources(t *testing.T) {
+	db := newTestDB(t)
+	sessions := NewChatSessionRepository(db)
+	repo := NewChatMessageRepository(db)
+
+	session := &models.ChatSession{UserID: "user_sources", Title: "S", Mode: "knowledge"}
+	require.NoError(t, sessions.Create(session))
+
+	sources := []models.ChatSource{{DocumentID: 3, Name: "guide.pdf", Score: 0.5}}
+
+	require.NoError(t, repo.Save(&models.ChatMessage{
+		SessionID: session.ID, Role: "assistant", Content: "with", Sources: sources,
+	}))
+	require.NoError(t, repo.Save(&models.ChatMessage{
+		SessionID: session.ID, Role: "assistant", Content: "without",
+	}))
+
+	messages, err := repo.GetBySessionID(session.ID)
+	require.NoError(t, err)
+	require.Len(t, messages, 2)
+
+	byContent := map[string][]models.ChatSource{}
+	for _, message := range messages {
+		byContent[message.Content] = message.Sources
+	}
+
+	assert.Equal(t, sources, byContent["with"])
+	assert.Nil(t, byContent["without"])
+}
