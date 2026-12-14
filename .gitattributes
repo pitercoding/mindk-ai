@@ -1,0 +1,6 @@
+# Keep LF line endings in the repository and in the working tree on every
+# platform, so formatters and generated files compare the same everywhere.
+* text=auto eol=lf
+
+*.pdf binary
+*.png binary
