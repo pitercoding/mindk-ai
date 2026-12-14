@@ -193,7 +193,7 @@ Located in `backend/internal/repository/`, one per table-ish concern (`note_repo
 ### LLM Integration
 
 - **`llm.Client`** ([`backend/internal/llm/client.go`](../backend/internal/llm/client.go)) is a two-method interface: `Chat(prompt string) (string, error)` and `CreateEmbeddings(texts []string) ([][]float32, error)`.
-- **`OpenAIClient`** ([`backend/internal/llm/openai.go`](../backend/internal/llm/openai.go)) is the only production implementation: plain `net/http` calls to OpenAI's `/v1/responses` endpoint (model `gpt-5-mini`) for chat and `/v1/embeddings` (model `text-embedding-3-small`) for embeddings. No OpenAI SDK dependency. Each request has a 45-second timeout, below the server's 60-second write timeout, so a stalled call ends with an error response.
+- **`OpenAIClient`** ([`backend/internal/llm/openai.go`](../backend/internal/llm/openai.go)) is the only production implementation: plain `net/http` calls to OpenAI's `/v1/responses` endpoint (model `gpt-6.1-terra`) for chat and `/v1/embeddings` (model `text-embedding-3-small`) for embeddings. No OpenAI SDK dependency. Each request has a 45-second timeout, below the server's 60-second write timeout, so a stalled call ends with an error response.
 - **Dependency injection**: `main.go` constructs one `OpenAIClient` and passes it into `app.New`, which threads it through to every service that needs it (`ChatService` for chat completions, `OpenAIEmbeddingGenerator` — a thin adapter — for embeddings used by `DocumentEmbeddingService` and `DocumentSearchService`). Nothing below `app.New` imports `llm.OpenAIClient` directly; everything depends on the `llm.Client` interface (or the narrower `services.EmbeddingGenerator` interface it's adapted to).
 - **Testability**: `backend/internal/services/mocks/fake_llm_client.go` provides a `FakeLLMClient` used by both unit tests and the full-stack integration test harness (`testutil.NewServer`), so no test suite calls the real OpenAI API. Swapping providers (a different chat/embedding API) would mean writing one new `llm.Client` implementation — no other layer would need to change.
 
@@ -246,7 +246,7 @@ Prompt construction — llm.ContextBuilder.Build:
   Notes are limited to 50,000 bytes, newest first (the model is told how many
   were left out); history to the last 10 messages and 16,000 bytes
       ↓
-LLM — llmClient.Chat(prompt) → OpenAI Responses API (gpt-5-mini)
+LLM — llmClient.Chat(prompt) → OpenAI Responses API (gpt-6.1-terra)
       ↓
 Chat response + sources — ChatService persists the assistant message and
   its sources, then
