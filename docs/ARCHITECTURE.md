@@ -1,6 +1,6 @@
 # MindK AI Architecture
 
-This document describes the architecture of MindK AI **as it exists in the codebase today**. It is generated from a direct audit of the source (backend and frontend) and does not describe planned or aspirational features.
+This document describes the architecture of MindK AI **as it exists in the codebase today**. It does not describe planned features.
 
 ## Overview
 
@@ -9,7 +9,7 @@ MindK AI is a knowledge-management application: users write notes, upload docume
 - **Backend**: a Go HTTP API (`backend/`) organized as a layered monolith — handlers, services, repositories, a database layer, and an LLM integration layer.
 - **Frontend**: a React + Vite single-page app (`frontend/`) that authenticates users via Clerk and talks to the backend over JSON/HTTP.
 
-Both are deployed and run as two independent processes; there is no shared runtime, message queue, or service mesh between them.
+Both are deployed and run as two independent processes; there is no shared runtime, message queue, or service mesh between them. For local use, [`docker-compose.yml`](../docker-compose.yml) runs them together with PostgreSQL (see [Local Docker stack](#local-docker-stack)).
 
 ## Architecture Diagram
 
@@ -47,13 +47,15 @@ MindK AI is a **monolithic, modular Go backend** paired with a separate single-p
 - **Auth**: the whole app is wrapped in `<ClerkProvider>` ([`frontend/src/main.tsx`](../frontend/src/main.tsx)). `ProtectedRoute` ([`frontend/src/components/auth/ProtectedRoute.tsx`](../frontend/src/components/auth/ProtectedRoute.tsx)) uses Clerk's `useAuth()` to redirect unauthenticated users to `/auth` and gate every route under `/`. One shared Clerk `appearance` object ([`frontend/src/config/clerkAppearance.ts`](../frontend/src/config/clerkAppearance.ts)) themes both the sign-in page and the user menu so they match the app palette.
 - **API communication**: a single `apiClient()` helper ([`frontend/src/api/client.ts`](../frontend/src/api/client.ts)) reads the Clerk session token via `getToken()` and attaches it as `Authorization: Bearer <token>` on every JSON request. The multipart upload path (`documentUploadService.ts`) does the same outside the shared helper, since it needs `FormData` instead of a JSON body.
 - **Organization** (`frontend/src/`):
-  - `pages/` — route-level screens: Dashboard, Notes, Documents, Auth, NotFound.
+  - `pages/` — route-level screens: Dashboard, Notes, Documents, Auth, NotFound and RouteError.
   - `layouts/` — `DashboardLayout` (sidebar + header + routed content).
-  - `components/` grouped by domain: `chat/`, `documents/`, `notes/`, `dashboard/`, `layout/` (Sidebar, Header), `auth/`, and `common/` (shared building blocks: `icons`, `BrandMark`, `EmptyState`, `Skeleton`, `ConfirmDialog`, `ToastProvider`, `MarkdownViewer`).
+  - `components/` grouped by domain: `chat/`, `documents/`, `notes/`, `dashboard/`, `layout/` (Sidebar, Header), `auth/`, and `common/` (shared building blocks: `icons`, `BrandMark`, `EmptyState`, `Skeleton`, `ConfirmDialog`, `ToastProvider`, `MarkdownViewer`, `CodeHighlighter`).
   - `services/` — one file per backend resource, each a thin wrapper around `apiClient`.
   - `context/` — chat sessions, the selected note/document and toasts: React Context + hooks, no external state library. Each context object and its hook live in a plain `.ts` file (`chat-session-context.ts`, `selected-knowledge-context.ts`, `toast-context.ts`), while the `*Provider` components live in their own `.tsx` files, which keeps React Fast Refresh working and satisfies the `react-refresh/only-export-components` lint rule.
-  - `config/` (Clerk theme), `utils/` (text helpers), `types/` (TypeScript mirrors of the backend JSON contracts).
+  - `config/` (Clerk theme), `utils/` (text helpers, client-side limits, error messages), `types/` (TypeScript mirrors of the backend JSON contracts).
 - **Data flow**: pages fetch data through services on mount, hold it in local `useState`, and pass it down as props; the contexts hold cross-page state (active chat session, currently-selected note/document, toast queue) that multiple components need without prop-drilling.
+- **Errors and limits**: `apiClient` throws an `ApiError` carrying the status and the response text; `describeError` ([`utils/errors.ts`](../frontend/src/utils/errors.ts)) turns it into a message for the user. [`utils/limits.ts`](../frontend/src/utils/limits.ts) mirrors the API limits so most mistakes are caught before a request; the API remains the authority.
+- **Document search** is debounced (300 ms), and a response that is no longer the latest one is dropped.
 
 #### Provider tree and routes
 
@@ -75,6 +77,8 @@ flowchart TB
 ```
 
 `ToastProvider` sits above the data providers so any component or context consumer can raise a notification with `useToast()`. Unknown URLs inside the authenticated area render a dedicated not-found page (inside the layout, so navigation stays available) instead of silently redirecting.
+
+The Dashboard, Notes and Documents pages are loaded on first visit (`React.lazy`), with a skeleton shown by `DashboardLayout` while they download. The syntax highlighter is a separate chunk with a limited set of languages, requested only when there is a code block to color; if it cannot load, the code stays plain. A route error (for example a page chunk that fails to download) renders `RouteErrorPage` below the layout, so the menu stays usable.
 
 #### Responsive layout
 
@@ -105,8 +109,9 @@ All visual decisions live in CSS custom properties on `:root` and a small set of
 
 #### Chat UI
 
-- `ChatMessage` renders each message as an avatar + bubble row with author, local time (formatted with a fixed `en-US` locale, since the interface is English-only) and, for assistant answers, a **copy** button. Answers render through the shared `MarkdownViewer` (tables scroll horizontally inside a wrapper, code is syntax highlighted).
-- **Sources** are rendered as compact chips (document name + relevance percentage). They come from the `/chat` response of the live request; the message-history endpoint does not return them, so chips are not shown when an older conversation is reopened (see [Issues Found](#issues-found-recommendations--not-implemented)).
+- `ChatMessage` renders each message as an avatar + bubble row with author, local time (formatted with a fixed `en-US` locale, since the interface is English-only) and, for assistant answers, a **copy** button. Answers render through the shared `MarkdownViewer` (tables scroll horizontally inside a wrapper, code is syntax highlighted, raw HTML is not rendered).
+- **Sources** are rendered as compact chips (document name + relevance percentage). They are saved with the assistant message, so they also appear when an older conversation is reopened.
+- A new conversation is named after its first question; a conversation about a note is named after the note.
 - The empty chat offers **suggested questions** for the active mode (knowledge base or current note); sending shows an animated typing indicator; loading a stored conversation shows a skeleton.
 - `ChatSessionContext` guards against stale responses with a context counter, so a slow history request that finishes after the user starts a new chat is ignored.
 
@@ -143,7 +148,7 @@ Full effective order for a protected route: `RequestLogger → SecurityHeaders �
 Located in `backend/internal/handlers/`, one file per resource (`note_handler.go`, `chat_handler.go`, `chat_session_handler.go`, `chat_message_handler.go`, `document_handler.go`, `health.go`). Their responsibility is intentionally narrow:
 
 1. Extract the authenticated user ID from context (`auth.UserIDFromContext`).
-2. Decode and validate the request (JSON body size limits via `httputil.DecodeJSON`/`httputil.MaxJSONBodyBytes`, field length limits, required-field checks, path ID parsing).
+2. Decode and validate the request (JSON body size limits via `httputil.DecodeJSON`/`httputil.MaxJSONBodyBytes`, field length limits, required-field checks, chat mode, upload type and content, path ID parsing).
 3. Call exactly one service method, passing the user ID explicitly.
 4. Translate the result (or a small set of known error sentinels, e.g. `sql.ErrNoRows`, `repository.ErrChatSessionNotFound`) into an HTTP status and JSON body.
 
@@ -154,14 +159,14 @@ Handlers never build SQL, never call the LLM client directly, and never decide *
 Located in `backend/internal/services/`, each owns one domain and depends only on the narrow interfaces it needs (defined next to the service that consumes them, not next to the implementation):
 
 - **NoteService** — CRUD over notes, user-scoped.
-- **ChatSessionService** — CRUD over chat sessions (a session has a `mode`: `"knowledge"` or `"note"`, and optionally a `note_id`).
+- **ChatSessionService** — CRUD over chat sessions. A session has a `mode`, `"knowledge"` or `"note"`. A note-mode session must point to a note owned by the user; knowledge sessions never keep a note.
 - **ChatMessageService** — persists and retrieves messages within a session.
 - **DocumentService** — orchestrates document creation: persists the document, then triggers chunking and embedding generation, rolling back (deleting the document, which cascades) if either step fails.
 - **DocumentChunkService** — thin wrapper over chunk persistence.
-- **DocumentEmbeddingService** — generates an embedding per chunk and persists it.
+- **DocumentEmbeddingService** — generates embeddings for the chunks, 100 per API request, and persists them.
 - **DocumentSearchService** — semantic search: embeds the query, loads all of the user's stored embeddings, scores them by cosine similarity, filters below a relevance threshold, and returns the top matches.
 - **DocumentContextService** — turns search results into prompt-ready text plus a deduplicated, scored list of source documents, capped at a character budget.
-- **ChatService** — the orchestrator: resolves or creates a session, loads history, saves the incoming message, gathers notes and/or RAG document context depending on the session's mode, builds the final prompt, calls the LLM, and persists the assistant's reply.
+- **ChatService** — the orchestrator: resolves or creates a session, loads history, saves the incoming message, gathers notes and/or RAG document context depending on the session's mode, builds the final prompt, calls the LLM, and persists the assistant's reply with its sources. If a request that created a session fails, that session is deleted, so a retry does not leave duplicates behind.
 
 This is where the RAG pipeline crosses layers: `ChatService` doesn't know how search or embeddings work — it only knows it has a `DocumentContextProvider` it can ask for context. That provider (`DocumentContextService`) doesn't know how embeddings are generated — it only knows it has a `DocumentSearcher`. This keeps each service testable in isolation with hand-written fakes (`backend/internal/services/mocks/`).
 
@@ -182,12 +187,13 @@ Located in `backend/internal/repository/`, one per table-ish concern (`note_repo
 - **Hosting**: the production database is a [Neon](https://neon.com) serverless PostgreSQL instance; the backend (Docker web service) and the frontend (static site) run on Render. The backend reaches Neon over TLS (`sslmode=require` in the connection string). The **direct** (non-pooler) Neon connection string must be used, because `golang-migrate` takes advisory locks on startup, which are not reliable behind a transaction-mode pooler. See [Deployment](#deployment).
 - **Environment selection**: `config.Config.IsProduction()` drives both the database dialect and which environment variables are required vs. defaulted ([`backend/internal/config/env.go`](../backend/internal/config/env.go)). In production, `FRONTEND_ORIGIN` and `DATABASE_URL` must be set explicitly — there is no silent localhost/file fallback.
 - **Migrations**: `golang-migrate/migrate` with SQL files embedded at compile time (`//go:embed`) under two parallel trees, `backend/internal/migrations/sqlite/` and `backend/internal/migrations/postgres/`, kept in sync migration-by-migration (same numbering, dialect-appropriate syntax — e.g. `INTEGER PRIMARY KEY AUTOINCREMENT` vs `SERIAL`). Migrations run automatically on every backend startup (`migrations.Run` in `main.go`), before the HTTP server starts accepting requests.
-- **Cascade deletes**: `document_chunks.document_id` and `document_embeddings.chunk_id` are both declared `ON DELETE CASCADE`. Deleting a document deletes its chunks and their embeddings in one operation — this is also how `DocumentService.Create` rolls back a partially-created document if chunking or embedding generation fails.
+- **Cascade deletes**: `document_chunks.document_id` and `document_embeddings.chunk_id` are both declared `ON DELETE CASCADE`. Deleting a document deletes its chunks and their embeddings in one operation — this is also how `DocumentService.Create` rolls back a partially-created document if chunking or embedding generation fails. Likewise, deleting a chat session deletes its messages, and deleting a note deletes the conversations about that note.
+- **Message sources**: `chat_messages.sources` holds a JSON copy of the documents an answer was based on, taken when the answer was given, so it survives the document being deleted. Sources sent by a client are ignored.
 
 ### LLM Integration
 
-- **`llm.Client`** ([`backend/internal/llm/client.go`](../backend/internal/llm/client.go)) is a two-method interface: `Chat(prompt string) (string, error)` and `CreateEmbedding(text string) ([]float32, error)`.
-- **`OpenAIClient`** ([`backend/internal/llm/openai.go`](../backend/internal/llm/openai.go)) is the only production implementation: plain `net/http` calls to OpenAI's `/v1/responses` endpoint (model `gpt-5-mini`) for chat and `/v1/embeddings` (model `text-embedding-3-small`) for embeddings. No OpenAI SDK dependency.
+- **`llm.Client`** ([`backend/internal/llm/client.go`](../backend/internal/llm/client.go)) is a two-method interface: `Chat(prompt string) (string, error)` and `CreateEmbeddings(texts []string) ([][]float32, error)`.
+- **`OpenAIClient`** ([`backend/internal/llm/openai.go`](../backend/internal/llm/openai.go)) is the only production implementation: plain `net/http` calls to OpenAI's `/v1/responses` endpoint (model `gpt-5-mini`) for chat and `/v1/embeddings` (model `text-embedding-3-small`) for embeddings. No OpenAI SDK dependency. Each request has a 45-second timeout, below the server's 60-second write timeout, so a stalled call ends with an error response.
 - **Dependency injection**: `main.go` constructs one `OpenAIClient` and passes it into `app.New`, which threads it through to every service that needs it (`ChatService` for chat completions, `OpenAIEmbeddingGenerator` — a thin adapter — for embeddings used by `DocumentEmbeddingService` and `DocumentSearchService`). Nothing below `app.New` imports `llm.OpenAIClient` directly; everything depends on the `llm.Client` interface (or the narrower `services.EmbeddingGenerator` interface it's adapted to).
 - **Testability**: `backend/internal/services/mocks/fake_llm_client.go` provides a `FakeLLMClient` used by both unit tests and the full-stack integration test harness (`testutil.NewServer`), so no test suite calls the real OpenAI API. Swapping providers (a different chat/embedding API) would mean writing one new `llm.Client` implementation — no other layer would need to change.
 
@@ -197,17 +203,18 @@ Confirmed end-to-end, source-file by source-file:
 
 ```text
 Document upload (DocumentHandler.UploadDocument)
-      ↓  multipart file → utils.ReadFile (by extension: .pdf / .md / .txt)
-Text/PDF extraction (utils/pdf_reader.go via ledongthuc/pdf, utils/file_reader.go)
-      ↓
+      ↓  checks: size (10 MiB), name length, extension (.pdf / .md / .txt, any case)
+Text extraction (utils.ReadFile; PDFs via ledongthuc/pdf)
+      ↓  checks: readable content, not empty, at most 200,000 characters
 DocumentService.Create: repo.Create (INSERT ... RETURNING id)
       ↓
-Chunking — utils.SplitIntoChunks(content, 500) (word-boundary-safe, character-count based)
+Chunking — utils.SplitIntoChunks(content, 500): chunks of up to 500 bytes,
+  split between words (longer words are cut on character boundaries)
       ↓
 DocumentChunkService.CreateMany → document_chunks table
       ↓
 Embedding generation — DocumentEmbeddingService.GenerateForChunks:
-  one OpenAIEmbeddingGenerator.Generate(chunk.Content) call per chunk
+  one API request per batch of 100 chunks
       ↓
 Embedding persistence — vector JSON-marshaled to a string, stored in
   document_embeddings.embedding (TEXT column), linked by chunk_id
@@ -227,7 +234,7 @@ Semantic search — DocumentSearchService.Search(query, limit=5, userID):
   5. sort by score descending, take the top `limit`
       ↓
 Relevant document context — DocumentContextService.BuildContext:
-  assembles matched chunks into prompt text, stopping at an 8000-character
+  assembles matched chunks into prompt text, stopping at an 8000-byte
   budget (the single best-scoring chunk is always included even if it alone
   exceeds the budget); also returns a deduplicated, score-ordered list of
   source documents for citation
@@ -235,16 +242,19 @@ Relevant document context — DocumentContextService.BuildContext:
 Prompt construction — llm.ContextBuilder.Build:
   one flat prompt with SYSTEM INSTRUCTIONS (answer only from the context
   shown, never external knowledge), CONVERSATION HISTORY, KNOWLEDGE CONTEXT
-  (notes), DOCUMENT CONTEXT (the RAG text above), and the USER QUESTION
+  (notes), DOCUMENT CONTEXT (the RAG text above), and the USER QUESTION.
+  Notes are limited to 50,000 bytes, newest first (the model is told how many
+  were left out); history to the last 10 messages and 16,000 bytes
       ↓
 LLM — llmClient.Chat(prompt) → OpenAI Responses API (gpt-5-mini)
       ↓
-Chat response + sources — ChatService persists the assistant message, then
+Chat response + sources — ChatService persists the assistant message and
+  its sources, then
   returns {answer, session_id, sources[]} to ChatHandler, which serializes
   it as the /chat response body
       ↓
-Frontend — ChatSessionContext.sendMessage stores response.sources on the
-  message; ChatMessage.tsx renders them as "Sources" chips (document name +
+Frontend — ChatSessionContext stores the sources on the message (from the
+  /chat response, or from the history endpoint when reopening); ChatMessage.tsx renders them as "Sources" chips (document name +
   a rounded relevance percentage) beneath the assistant's Markdown answer
 ```
 
@@ -254,7 +264,7 @@ In the live demo, a question about the pipeline itself is answered from an uploa
 
 Two details worth calling out explicitly because they shape how the system behaves:
 
-- **Search scans the user's entire embedding set on every query.** There is no vector index (no pgvector, no ANN library) — `DocumentSearchService.Search` loads every embedding the user owns and scores it in a Go loop. This is simple and correct at the current scale, and is a natural place to revisit if per-user document volume grows large (see [Issues Found](#issues-found-recommendations--not-implemented) below).
+- **Search scans the user's entire embedding set on every query.** There is no vector index (no pgvector, no ANN library) — `DocumentSearchService.Search` loads every embedding the user owns and scores it in a Go loop. This is simple and correct at the current scale, and is a natural place to revisit if per-user document volume grows large (see [Known Limitations](#known-limitations)).
 - **Document context only enters the prompt in `"knowledge"` mode.** `"note"`-mode sessions are grounded exclusively in the single selected note; RAG document search is not invoked for them (`chat_service.go`, `session.Mode == "knowledge"` gate).
 
 ## Authentication and Data Isolation
@@ -311,8 +321,8 @@ ChatHandler.Ask                 — decodes/validates the JSON body
 ChatService.Ask
       ├─ ChatSessionService.GetByID       — resolve the existing session
       ├─ ChatMessageService.GetBySessionID — load conversation history
-      ├─ ChatMessageService.Save          — persist the user's message first
       ├─ NoteService.GetAll               — knowledge-mode notes
+      ├─ ChatMessageService.Save          — persist the user's message
       ├─ DocumentContextService.BuildContext
       │     └─ DocumentSearchService.Search — embeddings + cosine similarity
       ├─ llm.ContextBuilder.Build          — assemble the final prompt
@@ -327,7 +337,9 @@ React frontend (ChatSessionContext) — updates message list; ChatMessage render
                                        Markdown + source chips
 ```
 
-The user's message is saved to the database **before** the OpenAI call, specifically so a failed or slow LLM request never loses what the user typed (`chat_service.go` comment: "Saved before calling the LLM so the user's input is never lost if the request to OpenAI fails afterwards").
+The user's message is saved **before** the OpenAI call, so in an existing conversation the question is kept if the request fails. In a conversation created by the failing request, the whole session is discarded instead.
+
+**Document search** (`GET /documents/search`) is a separate, simpler path: a case-insensitive `LIKE` match on document name and content, with wildcards in the query escaped. It does not use embeddings. SQLite folds case for ASCII letters only.
 
 ## Key Architectural Decisions
 
@@ -359,6 +371,18 @@ Production configuration is entirely environment-driven (`APP_ENV=production`, `
 
 The database previously ran on Render PostgreSQL, whose free tier expires after 30 days; it was moved to Neon by changing only `DATABASE_URL`, with no code changes — the schema was recreated by the startup migrations. Both free tiers idle out (Neon suspends the database, Render spins the web service down), so cold-start latency on the first request is expected.
 
+### Local Docker stack
+
+[`docker-compose.yml`](../docker-compose.yml) (project `mindk-ai`) runs three services, each with a health check and published on the loopback interface only:
+
+| Container | Image | Host port |
+| --------- | ----- | --------- |
+| `mindk-ai-postgres` | `postgres:18`, volume `mindk-ai-postgres-data` | 5433 (`DB_PORT`) |
+| `mindk-ai-backend` | built from `backend/Dockerfile`, production mode, non-root | 8080 |
+| `mindk-ai-frontend` | built from `frontend/Dockerfile`, static files served by unprivileged Nginx with a single-page-app fallback | 5173 |
+
+The frontend's public configuration (`VITE_CLERK_PUBLISHABLE_KEY`, `VITE_API_URL`) is written into the bundle at build time. Usage is described in the [README](../README.md#run-it-locally).
+
 ### Monolithic Modular Architecture
 
 **MindK AI is a monolithic modular application, not a microservices architecture.** Notes, documents, chat, embeddings, and search are separated by Go package and by architectural layer (handler/service/repository) within a single backend binary — not by process, network boundary, or independent deployment. There is no service discovery, no inter-service RPC, and no message broker in this codebase.
@@ -384,88 +408,14 @@ Beyond the middleware table above:
 - **Unit tests** are colocated with the code they test (`*_test.go` next to the source file) across handlers, services, repositories, middleware, config, and utilities. They use `stretchr/testify` and hand-written fakes in `backend/internal/services/mocks/` — one fake per consumer-defined interface (e.g. `FakeNoteProvider`, `FakeChatSessionService`, `FakeLLMClient`) rather than a mocking framework, made possible by the layered design's narrow interfaces.
 - **Integration tests** (`backend/internal/integration/`) spin up the *entire* real stack — real Clerk authentication (verified against a mock JWKS server, not bypassed), real CORS, real security headers, real per-user rate limiting, and a real, freshly migrated SQLite database — behind an `httptest.Server` (`backend/internal/testutil/server.go`). The only substitution is the LLM client, swapped for `FakeLLMClient` so no test suite run depends on or bills against the OpenAI API. Coverage includes health, notes, documents, chat, cross-user ownership isolation, and adversarial input (malformed JSON, non-numeric IDs, disallowed CORS origins, missing auth).
 - **PostgreSQL-specific integration tests** (`postgres_test.go`) reuse the same harness against a real PostgreSQL instance when the `POSTGRES_TEST_URL` environment variable is set, and are skipped otherwise — an opt-in check for dialect compatibility (placeholders, `RETURNING`, migrations) that doesn't slow down or complicate the default `go test ./...` run.
-- **Frontend tests** use Vitest with jsdom and Testing Library, colocated as `*.test.ts` / `*.test.tsx` next to the code (setup in `frontend/src/test/setup.ts`). They cover the text utilities, `apiClient` (token header, error and empty responses), shared components (`ConfirmDialog`, `EmptyState`) and the notes components, plus the Notes and Documents pages with their services mocked: loading, empty, error and retry, create/edit/delete, search and upload reload. The Vitest config uses the `vmThreads` pool because the default pools fail on Windows when the working directory has a lower-case drive letter.
-- **Continuous integration** (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`: `go vet` and `go test -race` for the backend, the PostgreSQL integration suite against a `postgres:18` service container (`POSTGRES_TEST_URL`), lint + `npm test` + production build for the frontend, and a Docker build of the backend image. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm, Go modules, Docker and GitHub Actions.
+- **Frontend tests** use Vitest with jsdom and Testing Library, colocated as `*.test.ts` / `*.test.tsx` next to the code (setup in `frontend/src/test/setup.ts`). They cover the text utilities and error messages, `apiClient`, shared components, the notes components, the Dashboard, Notes and Documents pages, the chat components and the chat session context, with services mocked. The Vitest config uses the `vmThreads` pool because the default pools fail on Windows when the working directory has a lower-case drive letter.
+- **Continuous integration** (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`: `gofmt`, `go vet`, `go test -race` and a check that the committed Swagger files are up to date; the PostgreSQL integration suite against a `postgres:18` service container (`POSTGRES_TEST_URL`); lint, tests and production build for the frontend; Docker builds of both images; and `govulncheck` in a separate job. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm, Go modules, Docker and GitHub Actions.
 - **Swagger/OpenAPI**: every handler carries `swaggo` annotations; `backend/docs/` contains the generated `docs.go`, `swagger.json`, and `swagger.yaml`. The UI is served at `/swagger/` only when `APP_ENV=development`.
 
-## Issues Found (Recommendations — Not Implemented)
+## Known Limitations
 
-These are observations from the audit, listed for awareness only, per the task's instruction not to implement architectural changes at this stage.
-
-```text
-Issue:          Semantic search loads and scores every embedding a user owns
-                on every query (no vector index / ANN structure).
-File:           backend/internal/services/document_search_service.go
-Impact:         Search latency grows linearly with a user's total stored
-                chunk count. Fine at current/expected scale; would degrade
-                for a user with a very large document library.
-Recommendation: If document volume grows significantly, consider a vector
-                index (e.g. pgvector in PostgreSQL) — no action taken now.
-```
-
-```text
-Issue:          Source citations are not persisted with chat history. The
-                /chat response includes sources, but the message-history
-                endpoint (GET /chat/messages/{session_id}) returns only the
-                message fields (id, role, content, timestamps), not sources.
-File:           backend/internal/handlers/chat_message_handler.go,
-                frontend/src/context/ChatSessionContext.tsx
-Impact:         Source chips appear for answers received live, but not when
-                a stored conversation is reopened.
-Recommendation: Store the sources with the assistant message (or derive them
-                again) and return them from the history endpoint.
-```
-
-```text
-Issue:          Source chips are not interactive.
-File:           frontend/src/components/chat/ChatMessage.tsx
-Impact:         A cited document cannot be opened from the chat; the full
-                document list lives in DashboardPage state, outside the
-                chat's reach.
-Recommendation: Lift the documents list into a shared context so a chip can
-                select the document in the Current Note panel.
-```
-
-```text
-Issue:          Frontend test coverage is partial. Vitest + Testing Library
-                cover utilities, the API client, shared components and the
-                Notes and Documents pages, but DashboardPage, the chat UI
-                and the two context providers have no tests.
-File:           frontend/src/pages/DashboardPage.tsx,
-                frontend/src/components/chat/,
-                frontend/src/context/*Provider.tsx
-Impact:         Regressions in the dashboard and chat flows would only be
-                caught manually. Initial data loading in the pages and in
-                ChatSessionProvider is started from a deferred microtask
-                (Promise.resolve().then(...)) to satisfy the
-                react-hooks/set-state-in-effect lint rule - correct, but a
-                workaround rather than a dedicated data-fetching layer.
-Recommendation: Add tests for the dashboard and chat flows, and consider a
-                small query hook or data library for loading and retrying.
-```
-
-```text
-Issue:          The production bundle is a single JavaScript chunk above
-                500 kB (Vite warns about it), mainly the Markdown and syntax
-                highlighting dependencies.
-File:           frontend/vite.config.ts
-Impact:         Slower first load on slow connections.
-Recommendation: Code-split routes and lazy-load the syntax highlighter.
-```
-
-```text
-Issue:          docker-compose.yml runs the backend with APP_ENV=production
-                locally (against a containerized PostgreSQL), rather than a
-                dedicated "local Postgres in dev mode" configuration.
-File:           docker-compose.yml
-Impact:         None functionally — production mode simply requires
-                FRONTEND_ORIGIN/DATABASE_URL to be set, which the compose
-                file does. Worth knowing when reasoning about "development"
-                vs. "production" as used by config.Config.IsProduction():
-                the compose setup exercises the production code path, not
-                the SQLite path.
-Recommendation: No change proposed; documented here so it isn't mistaken
-                for an inconsistency when read alongside this document's
-                SQLite/PostgreSQL section.
-```
-
+- **No vector index.** Semantic search loads and scores every embedding the user owns, so its latency grows with the number of stored chunks.
+- **Synchronous uploads.** Text extraction and embedding happen inside the upload request.
+- **In-memory rate limiting.** Counters are per process and reset on restart; more than one backend instance would need a shared store.
+- **Source chips are not interactive.** A cited document cannot be opened from the chat.
+- **Text search on SQLite** ignores case for ASCII letters only.
