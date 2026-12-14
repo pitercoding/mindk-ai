@@ -258,7 +258,7 @@ Frontend — ChatSessionContext stores the sources on the message (from the
   a rounded relevance percentage) beneath the assistant's Markdown answer
 ```
 
-In the live demo, a question about the pipeline itself is answered from an uploaded `mindk-ai-overview.md`, with the matching documents and their relevance scores shown under the answer:
+For example, a question about Docker images is answered from an uploaded `docker-basics.md`, with the matching document and its relevance score shown under the answer:
 
 ![Chat answer grounded in uploaded documents, with cited sources and relevance scores](screenshots/chat-rag.png)
 
