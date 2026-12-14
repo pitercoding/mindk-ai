@@ -1,9 +1,16 @@
+import { lazy, Suspense } from "react";
 import ReactMarkdown from "react-markdown";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import remarkGfm from "remark-gfm";
 
 import type { Components } from "react-markdown";
+
+// The highlighter is large, so it is only downloaded when there is code to
+// color. If that fails, the code stays plain instead of breaking the page.
+const CodeHighlighter = lazy(() =>
+    import("@/components/common/CodeHighlighter").catch(() => ({
+        default: ({ code }: { language: string; code: string }) => <code>{code}</code>,
+    })),
+);
 
 interface MarkdownViewerProps {
     content: string;
@@ -50,24 +57,14 @@ export default function MarkdownViewer({
             const match = /language-(.+)/.exec(className ?? "");
 
             if (match) {
+                const code = String(children).replace(/\n$/, "");
+
                 return (
-                    <SyntaxHighlighter
-                        language={match[1]}
-                        PreTag="div"
-                        style={oneDark}
-                        customStyle={{
-                            margin: 0,
-                            padding: "18px",
-                            background: "transparent",
-                        }}
-                        codeTagProps={{
-                            style: {
-                                fontFamily: "inherit",
-                            },
-                        }}
-                    >
-                        {String(children).replace(/\n$/, "")}
-                    </SyntaxHighlighter>
+                    // The code is readable right away; colors follow once the
+                    // highlighter has loaded.
+                    <Suspense fallback={<code>{code}</code>}>
+                        <CodeHighlighter language={match[1]} code={code} />
+                    </Suspense>
                 );
             }
 

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
+import { CardSkeletons } from "@/components/common/Skeleton";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 
@@ -67,7 +68,9 @@ export default function DashboardLayout() {
                 />
 
                 <main>
-                    <Outlet />
+                    <Suspense fallback={<CardSkeletons label="Loading page" />}>
+                        <Outlet />
+                    </Suspense>
                 </main>
 
             </div>

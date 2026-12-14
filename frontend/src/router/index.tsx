@@ -1,14 +1,18 @@
+import { lazy } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
-import DashboardPage from "@/pages/DashboardPage";
-import NotesPage from "@/pages/NotesPage";
 import AuthPage from "@/pages/AuthPage";
 import NotFoundPage from "@/pages/NotFoundPage";
 
 import DashboardLayout from "@/layouts/DashboardLayout";
-import DocumentsPage from "@/pages/DocumentsPage";
+import RouteErrorPage from "@/pages/RouteErrorPage";
 
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
+
+// Downloaded when first visited, so signing in does not load the whole app.
+const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
+const NotesPage = lazy(() => import("@/pages/NotesPage"));
+const DocumentsPage = lazy(() => import("@/pages/DocumentsPage"));
 
 const router = createBrowserRouter([
     {
@@ -23,20 +27,26 @@ const router = createBrowserRouter([
                 element: <DashboardLayout />,
                 children: [
                     {
-                        index: true,
-                        element: <DashboardPage />,
-                    },
-                    {
-                        path: "notes",
-                        element: <NotesPage />,
-                    },
-                    {
-                        path: "documents",
-                        element: <DocumentsPage />,
-                    },
-                    {
-                        path: "*",
-                        element: <NotFoundPage />,
+                        // Below the layout, so the menu stays usable.
+                        errorElement: <RouteErrorPage />,
+                        children: [
+                            {
+                                index: true,
+                                element: <DashboardPage />,
+                            },
+                            {
+                                path: "notes",
+                                element: <NotesPage />,
+                            },
+                            {
+                                path: "documents",
+                                element: <DocumentsPage />,
+                            },
+                            {
+                                path: "*",
+                                element: <NotFoundPage />,
+                            },
+                        ],
                     },
                 ],
             },
