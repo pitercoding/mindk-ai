@@ -90,7 +90,7 @@ func (c *OpenAIClient) Chat(prompt string) (string, error) {
 	var result openAIResponse
 
 	err := c.post("/responses", openAIRequest{
-		Model: "gpt-5-mini",
+		Model: "gpt-6.1-terra",
 		Input: prompt,
 	}, &result)
 	if err != nil {
