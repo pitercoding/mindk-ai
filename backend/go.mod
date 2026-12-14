@@ -1,6 +1,6 @@
 module github.com/pitercoding/mindk-ai/backend
 
-go 1.26.2
+go 1.26.12
 
 require (
 	github.com/clerk/clerk-sdk-go/v2 v2.11.1
