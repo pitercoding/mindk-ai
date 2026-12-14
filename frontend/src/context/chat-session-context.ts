@@ -23,6 +23,8 @@ export interface ChatSessionContextType {
     sendMessage: (text: string, options?: NewSessionOptions) => Promise<void>;
     renameSession: (id: number, title: string) => Promise<void>;
     deleteSession: (id: number) => Promise<void>;
+    /** Forgets the conversations the API removes along with a note. */
+    removeNoteSessions: (noteId: number) => void;
 }
 
 export const ChatSessionContext = createContext<

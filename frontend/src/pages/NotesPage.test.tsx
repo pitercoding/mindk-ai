@@ -16,6 +16,12 @@ const noteService = vi.hoisted(() => ({
 
 vi.mock("@/services/noteService", () => noteService);
 
+const removeNoteSessions = vi.hoisted(() => vi.fn());
+
+vi.mock("@/context/chat-session-context", () => ({
+    useChatSession: () => ({ removeNoteSessions }),
+}));
+
 const toast: ToastApi = {
     success: vi.fn(),
     error: vi.fn(),
@@ -127,7 +133,9 @@ describe("NotesPage", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "Delete Alpha" }));
 
-        expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+        expect(screen.getByRole("alertdialog")).toHaveTextContent(
+            "\"Alpha\" and any conversations about it will be permanently deleted.",
+        );
         expect(noteService.deleteNote).not.toHaveBeenCalled();
 
         await userEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -137,6 +145,7 @@ describe("NotesPage", () => {
         });
         expect(noteService.deleteNote).toHaveBeenCalledWith(1);
         expect(toast.success).toHaveBeenCalledWith("Note deleted.");
+        expect(removeNoteSessions).toHaveBeenCalledWith(1);
     });
 
     it("does not delete when the confirmation is cancelled", async () => {
