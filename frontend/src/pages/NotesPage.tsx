@@ -7,6 +7,7 @@ import { CardSkeletons } from "@/components/common/Skeleton";
 import NoteList from "@/components/notes/NoteList";
 import NoteForm from "@/components/notes/NoteForm";
 
+import { useChatSession } from "@/context/chat-session-context";
 import { useToast } from "@/context/toast-context";
 
 import { createNote, deleteNote, getNotes, updateNote } from "@/services/noteService";
@@ -17,6 +18,7 @@ import { describeError } from "@/utils/errors";
 export default function NotesPage() {
 
     const toast = useToast();
+    const { removeNoteSessions } = useChatSession();
 
     const [notes, setNotes] = useState<Note[]>([]);
     const [selectedNote, setSelectedNote] = useState<Note | null>(null);
@@ -121,6 +123,7 @@ export default function NotesPage() {
         try {
 
             await deleteNote(note.id);
+            removeNoteSessions(note.id);
 
             setNotes(previous =>
                 previous.filter(item => item.id !== note.id)
@@ -258,7 +261,7 @@ export default function NotesPage() {
             {noteToDelete && (
                 <ConfirmDialog
                     title="Delete note?"
-                    message={`"${noteToDelete.title}" will be permanently deleted.`}
+                    message={`"${noteToDelete.title}" and any conversations about it will be permanently deleted.`}
                     onConfirm={() => handleDeleteNote(noteToDelete)}
                     onCancel={() => setNoteToDelete(null)}
                 />

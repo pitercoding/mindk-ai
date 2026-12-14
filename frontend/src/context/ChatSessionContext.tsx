@@ -246,6 +246,19 @@ export function ChatSessionProvider({
         }
     }
 
+    // Only the local state changes: deleting the note already removed the
+    // conversations from the database.
+    function removeNoteSessions(noteId: number) {
+
+        setSessions(previous =>
+            previous.filter(item => item.note_id !== noteId),
+        );
+
+        if (currentSession?.note_id === noteId) {
+            newChat();
+        }
+    }
+
     return (
         <ChatSessionContext.Provider
             value={{
@@ -262,6 +275,7 @@ export function ChatSessionProvider({
                 sendMessage,
                 renameSession,
                 deleteSession,
+                removeNoteSessions,
             }}
         >
             {children}

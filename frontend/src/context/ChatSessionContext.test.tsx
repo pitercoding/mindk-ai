@@ -52,6 +52,9 @@ function Probe() {
                 Send
             </button>
             <button type="button" onClick={() => chat.deleteSession(9)}>Delete</button>
+            <button type="button" onClick={() => chat.removeNoteSessions(4)}>Drop note</button>
+
+            <p data-testid="titles">{chat.sessions.map((item) => item.title).join(", ")}</p>
 
             <p data-testid="current">{chat.currentSessionId ?? "none"}</p>
             <p data-testid="sending">{String(chat.isSending)}</p>
@@ -150,5 +153,20 @@ describe("ChatSessionProvider", () => {
 
         expect(messages()).toEqual([]);
         expect(screen.getByTestId("current")).toHaveTextContent("none");
+    });
+
+    it("forgets the conversations of a deleted note and leaves the open one", async () => {
+        api.getSessions.mockResolvedValue([
+            { id: 9, title: "About the note", mode: "note", note_id: 4 },
+            { id: 10, title: "General", mode: "knowledge" },
+        ]);
+        renderProvider();
+
+        await click("Open");
+        await click("Drop note");
+
+        expect(screen.getByTestId("titles")).toHaveTextContent(/^General$/);
+        expect(screen.getByTestId("current")).toHaveTextContent("none");
+        expect(messages()).toEqual([]);
     });
 });
