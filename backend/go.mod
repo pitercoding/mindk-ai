@@ -3,7 +3,7 @@ module github.com/pitercoding/mindk-ai/backend
 go 1.26.12
 
 require (
-	github.com/clerk/clerk-sdk-go/v2 v2.11.1
+	github.com/clerk/clerk-sdk-go/v2 v2.12.0
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/joho/godotenv v1.5.1
